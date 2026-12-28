@@ -38,22 +38,17 @@ class JsRuntime(private val host: HostOps) : AutoCloseable {
     }
 
     private var ptr: Long = run {
-        // ⚠ Loaded HERE, on the first instance, not from the companion object.
-        // `quote` lives on the companion and is pure Kotlin; a loadLibrary in
-        // the companion's initialiser made merely *calling* it drag in an
-        // arm64 .so, so its JVM tests died with UnsatisfiedLinkError before
-        // asserting anything. Measured 2026-09-08. ⇒ Native loading belongs on
-        // the path that needs native code.
-        NativeLib.ensure()
+        if (!NativeLib.ensure()) return@run 0L
         nativeNew()
     }
 
     init {
-        if (ptr == 0L) throw JsException("could not create a QuickJS runtime")
-        // The prelude the host relies on. ⚠ Kept to the minimum that makes the
-        // string-in/string-out contract usable from JS: everything else a
-        // plugin needs is a host op, not a builtin.
-        eval(PRELUDE, "<prelude>")
+        if (ptr != 0L) {
+            // The prelude the host relies on. ⚠ Kept to the minimum that makes the
+            // string-in/string-out contract usable from JS: everything else a
+            // plugin needs is a host op, not a builtin.
+            eval(PRELUDE, "<prelude>")
+        }
     }
 
     /**
@@ -73,6 +68,7 @@ class JsRuntime(private val host: HostOps) : AutoCloseable {
      * node rather than the app. 0 disables it, which is for the prelude only.
      */
     fun eval(code: String, name: String = "<eval>", budgetMs: Int = DEFAULT_BUDGET_MS): String {
+        if (!NativeLib.ensure()) throw JsException("QuickJS native runtime (libnmjs.so) is not bundled in this build")
         check(ptr != 0L) { "JsRuntime is closed" }
         return nativeEval(ptr, code, name, budgetMs) ?: "undefined"
     }
@@ -103,8 +99,13 @@ class JsRuntime(private val host: HostOps) : AutoCloseable {
 
     /** Loads libnmjs.so exactly once, and only when a runtime is created. */
     private object NativeLib {
-        init { System.loadLibrary("nmjs") }
-        fun ensure() = Unit
+        val available: Boolean = try {
+            System.loadLibrary("nmjs")
+            true
+        } catch (_: UnsatisfiedLinkError) {
+            false
+        }
+        fun ensure(): Boolean = available
     }
 
     companion object {

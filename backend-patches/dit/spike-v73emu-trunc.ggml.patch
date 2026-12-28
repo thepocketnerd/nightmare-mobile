@@ -13,4 +13,3 @@ index 6aae531..816c706 100644
 +#undef Q6_Vhf_equals_Vh
  // nightmare dit/034: v69 (8 Gen 1 / 8+ Gen 1) lacks v73's vconv. The three this code uses, from base HVX and v68's
  // qfloat, under the same names so no caller changes. v73 and up never see these.
- 

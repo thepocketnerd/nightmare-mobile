@@ -14,4 +14,3 @@ index 5fd9d7d..4da0fc9 100644
 +    }
      return (h / vae_scale_factor) * (w / vae_scale_factor);
  }
- 

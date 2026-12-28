@@ -19,4 +19,3 @@ diff --git a/src/pipeline/diffusion_engine.cpp b/src/pipeline/diffusion_engine.c
 +    setenv("GGML_HEXAGON_LORA_ACTIVE", runtime_lora_models.empty() ? "0" : "1", 1);
      return success;
  }
- 

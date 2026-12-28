@@ -779,28 +779,12 @@ fun HarnessScreen(
             // ⭐⭐ The Agent view — a full page below the top bar (the user's call, 2026-10-08: the
             // panel fought the keyboard and covered Run).
             agentContent = { m ->
-                val a = vm.agent
-                // ⭐ On its own card, like the Default view's pages (`PanelCard`, the user's containers).
                 com.abrah.nightmare.ui.PanelCard(m.padding(horizontal = com.abrah.nightmare.ui.SCREEN_GUTTER).padding(top = 8.dp)) {
-                    com.abrah.nightmare.ui.AgentScreen(
-                        com.abrah.nightmare.ui.AgentUi(
-                            items = a.items, busy = a.busy, config = a.config, mode = a.mode,
-                            models = a.models, modelsLoading = a.modelsLoading, modelsError = a.modelsError,
-                            runLog = vm.runLog, profiles = a.profiles, attached = a.attached,
-                            // ⚠ Only while the agent is working: a download from the browser is not the chat's.
-                            download = vm.loraDownload.takeIf { a.busy },
-                            runAspect = com.abrah.nightmare.canvas.runAspect(vm.canvas.workflow.graph, vm.nodeTypes),
-                        ),
-                        com.abrah.nightmare.ui.AgentActions(
-                            onSend = a::send, onStop = a::stop, onNewChat = a::newChat,
-                            onMode = { a.mode = it }, onAnswer = a::answer,
-                            onSaveConfig = a::saveConfig, onLoadModels = a::loadModels,
-                            onUseProfile = a::useProfile, onDeleteProfile = a::deleteProfile,
-                            onAttach = a::attach, onDetach = a::detach,
-                            onCancelDownload = vm::cancelModelInstall,
-                        ),
-                        // ⚠ No `imePadding` here: the page's own insets take the keyboard (`belowChrome`).
-                        Modifier.padding(com.abrah.nightmare.ui.PANEL_PAD),
+                    com.abrah.nightmare.ui.RinChatScreen(
+                        vm.rinChat,
+                        modifier = Modifier.padding(com.abrah.nightmare.ui.PANEL_PAD),
+                        runLog = vm.runLog,
+                        runAspect = com.abrah.nightmare.canvas.runAspect(vm.canvas.workflow.graph, vm.nodeTypes),
                     )
                 }
             },
@@ -906,15 +890,16 @@ fun HarnessScreen(
             open = drawerOpen,
             onClose = { drawerOpen = false },
             version = BuildConfig.VERSION_NAME,
-            onModels = { vm.setCanvasVisible(true); openLater { vm.setModelsVisible(true) } },
-            onFlows = { vm.setCanvasVisible(true); openLater { vm.setWorkflowsVisible(true) } },
-            onResults = { vm.setCanvasVisible(true); openLater { vm.setResultsVisible(true) } },
+            onModels = { vm.setGuideVisible(false); vm.setCanvasVisible(true); openLater { vm.setModelsVisible(true) } },
+            onFlows = { vm.setGuideVisible(false); vm.setCanvasVisible(true); openLater { vm.setWorkflowsVisible(true) } },
+            onResults = { vm.setGuideVisible(false); vm.setCanvasVisible(true); openLater { vm.setResultsVisible(true) } },
             flowName = vm.activeFlow.name ?: vm.openedResultName ?: stringResource(R.string.drawer_unsaved_flow),
             flowDirty = vm.activeFlow.dirty,
-            onSaveFlow = { vm.closeLibrary(); vm.setCanvasVisible(true); saveRequest++ },
+            onSaveFlow = { vm.setGuideVisible(false); vm.closeLibrary(); vm.setCanvasVisible(true); saveRequest++ },
             load = vm.load?.let { shellLoadOf(it, vm.modelLabel) },
-            onSettings = { vm.closeLibrary(); openLater { vm.setCanvasVisible(false) } },
+            onSettings = { vm.setGuideVisible(false); vm.closeLibrary(); openLater { vm.setCanvasVisible(false) } },
             onAbout = { vm.setDeviceInfoVisible(true) },
+            onGuide = { vm.closeLibrary(); vm.setCanvasVisible(true); openLater { vm.setGuideVisible(true) } },
         )
     }
     // ⭐⭐ Models / Flows / Results are SHEETS over the canvas again, like Settings (the user's call
@@ -1220,6 +1205,19 @@ fun HarnessScreen(
                     ) }
                 }
             }
+        }
+        return
+    }
+
+    if (vm.showGuide) {
+        com.abrah.nightmare.ui.PullDownSheet(
+            onDismiss = { vm.setGuideVisible(false) },
+            onMenu = { drawerOpen = true },
+            overlay = sidebar,
+        ) {
+            com.abrah.nightmare.ui.GuideScreen(
+                onClose = { vm.setGuideVisible(false) },
+            )
         }
         return
     }

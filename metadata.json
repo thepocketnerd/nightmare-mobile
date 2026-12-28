@@ -1,0 +1,6 @@
+{
+  "name": "Nightmare",
+  "description": "On-device AI image, video, and music generation studio with a touch node graph, model browser, LoRA support, workflows, and results gallery.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

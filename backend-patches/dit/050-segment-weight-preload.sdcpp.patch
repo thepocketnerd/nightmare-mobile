@@ -145,4 +145,3 @@ index 598bf9f..74183c4 100644
 +        void release_preloaded();
      };
  }
- 

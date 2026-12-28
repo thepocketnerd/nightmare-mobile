@@ -374,4 +374,3 @@ index 1459745..2865d1f 100644
 +        }
          process_opbatch(ctx, &req, &dbuf);
      }
- 

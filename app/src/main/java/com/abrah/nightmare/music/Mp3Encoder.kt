@@ -19,8 +19,12 @@ object Mp3Encoder {
     @Synchronized
     fun encode(pcm: AudioMux.Pcm, kbps: Int = MusicAudio.MP3_KBPS): ByteArray? {
         if (!loaded) {
-            System.loadLibrary("nmmp3")
-            loaded = true
+            try {
+                System.loadLibrary("nmmp3")
+                loaded = true
+            } catch (_: UnsatisfiedLinkError) {
+                return null
+            }
         }
         return nativeEncode(pcm.samples, pcm.channels, pcm.rate, kbps, THREADS)?.takeIf { it.isNotEmpty() }
     }

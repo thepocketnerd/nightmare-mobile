@@ -63,4 +63,3 @@ index d735187..739f3b2 100644
 +    if (sd_backend_eval_cb == nullptr && probe) return nm_nan_probe;
      return sd_backend_eval_cb;
  }
- 

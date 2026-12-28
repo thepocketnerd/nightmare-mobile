@@ -811,6 +811,13 @@ class HarnessViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    var showGuide by mutableStateOf(false)
+        private set
+
+    fun setGuideVisible(on: Boolean) {
+        showGuide = on
+    }
+
     /**
      * ⚠ ONE library screen with two tabs, so both flags close together.
      * Leaving the other set would reopen the library the next time the canvas
@@ -6896,6 +6903,14 @@ class HarnessViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
+    val rinChat: com.abrah.nightmare.rinchat.RinChatSession by lazy {
+        com.abrah.nightmare.rinchat.RinChatSession(
+            getApplication(),
+            viewModelScope,
+            com.abrah.nightmare.agent.VmCanvasHost(this),
+        )
+    }
+
     /**
      * ⭐⭐ Which of the three views is showing (the user's design, 2026-10-08) — Agent, Nodes (the
      * inspector's pages, full screen) or Graph. Opens on [Prefs.defaultView]; until the person has
@@ -7057,7 +7072,7 @@ class HarnessViewModel(app: Application) : AndroidViewModel(app) {
         val first = outs.firstOrNull() ?: return
         when (mainView) {
             MainView.NODES -> editCanvas { it.copy(editing = first.id) }
-            MainView.AGENT -> agent.showPictures(
+            MainView.AGENT -> rinChat.showPictures(
                 outs.mapNotNull { n -> canvas.previews[n.id]?.first?.let { ops.images.get(it) } },
             )
             else -> Unit
@@ -12197,6 +12212,7 @@ class HarnessViewModel(app: Application) : AndroidViewModel(app) {
      */
     override fun onCleared() {
         flushAutosave()
+        rinChat.onCleared()
         super.onCleared()
     }
 

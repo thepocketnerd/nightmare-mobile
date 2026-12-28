@@ -213,4 +213,3 @@ index 1bd9854..8fd6eab 100644
 +    #undef FA_V_TILES
      return HTP_STATUS_OK;
  }
- 

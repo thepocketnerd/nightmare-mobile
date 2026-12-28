@@ -409,4 +409,3 @@ index 0a65803..9b244dd 100644
 +        }
          latents.ref_images               = std::move(ref_images);
          latents.ref_latents              = std::move(ref_latents);
- 

@@ -17,4 +17,3 @@ index 50dae23..8af51ee 100644
 +    // nightmare (dit/177): a stride of 65,536 or more over several rows (or, dit/213, 16 MB or more in one piece)
      return dma_queue_push_wide(q, dptr, dst_stride, src_stride, row_size, nrows);
  }
- 

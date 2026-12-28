@@ -24,4 +24,3 @@
 +    }
      if (!clip_interpreter_ || !clip2_interpreter_)
        throw std::runtime_error("SDXL CLIP interpreters not initialized!");
- 

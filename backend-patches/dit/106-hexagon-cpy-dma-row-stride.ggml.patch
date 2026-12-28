@@ -26,4 +26,3 @@ index 5743187..038ed71 100644
 +    const bool contiguous_outer = cpy_dma_dim3_one_stride(ne01, ne02, ne03, nb01, nb03, nb1, nb3) &&
          (ne02 == 1 || (nb02 == ne01 * nb01 && nb2 == ne01 * nb1)) &&
          (ne03 == 1 || (nb03 == ne02 * nb02 && nb3 == ne02 * nb2));
- 

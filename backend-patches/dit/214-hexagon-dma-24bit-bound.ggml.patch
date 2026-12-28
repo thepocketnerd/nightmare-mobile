@@ -49,4 +49,3 @@ index 8af51ee..4aa27ca 100644
 +    }
      return dma_queue_push_single_2d(q, dptr, dst_stride, src_stride, row_size, nrows);
  }
- 

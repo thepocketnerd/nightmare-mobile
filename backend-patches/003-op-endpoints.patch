@@ -1169,4 +1169,3 @@
 +  if (pipeline) registerOpEndpoints(svr, pipeline.get());
    registerUpscaleEndpoint(svr);
    if (text_encoder) registerTokenizeEndpoint(svr, text_encoder.get());
- 

@@ -1284,7 +1284,7 @@ private fun ViewSwitch(
         it.isCanvas && !(hideChat && it == com.abrah.nightmare.MainView.AGENT)
     }
     fun glyph(v: com.abrah.nightmare.MainView) = when (v) {
-        com.abrah.nightmare.MainView.AGENT -> com.abrah.nightmare.ui.AgentIcon to R.string.agent_title
+        com.abrah.nightmare.MainView.AGENT -> com.abrah.nightmare.ui.AgentIcon to R.string.rinchat_title
         com.abrah.nightmare.MainView.NODES -> com.abrah.nightmare.ui.NodesIcon to R.string.view_nodes
         else -> com.abrah.nightmare.ui.GraphIcon to R.string.view_graph
     }

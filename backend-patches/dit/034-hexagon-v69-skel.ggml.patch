@@ -101,4 +101,3 @@ index d7575b9..6aae531 100644
 +
  #define hvx_vmem(A)   *((HVX_Vector *)(A))
  #define hvx_vmemu(A)  *((HVX_UVector *)(A))
- 

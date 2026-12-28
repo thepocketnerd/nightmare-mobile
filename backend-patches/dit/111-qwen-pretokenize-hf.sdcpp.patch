@@ -369,4 +369,3 @@ index be136ac..0eac119 100644
 +    // nightmare (dit/111): HF's exact pre-tokenizer split (qwen2_token_split) on every route, ggml and NPU alike.
      std::vector<std::string> token_split(const std::string& text) const override;
  };
- 

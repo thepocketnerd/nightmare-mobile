@@ -122,7 +122,8 @@ save_file({"bn.running_mean": rnd(128, scale=0.5), "bn.running_var": np.abs(rnd(
            "bn.num_batches_tracked": np.array(7, dtype=np.int64), "decoder.conv_in.bias": rnd(384)}, out + "/vae.safetensors")
 
 # ---- tokenizer.json: escapes, astral characters (surrogate pairs), both merge spellings, added tokens with odd content ----
-vocab = {"a": 0, "b": 1, "ab": 2, "Ġ": 3, "Ġa": 4, "é\U0001F600": 5, "q\"uo\\te/": 6, "Ċ": 7, "x y": 8, "\U00010348z": 9}
+vocab = {"a": 0, "b": 1, "ab": 2, "Ġ": 3, "Ġa": 4, "é\U0001F600": 5, "q\"uo\\te/": 6, "Ċ": 7, "x
+y": 8, "\U00010348z": 9}
 tj = {"version": "1.0", "truncation": None, "padding": None,
       "added_tokens": [{"id": 10, "content": "<|im_start|>", "single_word": False, "special": True},
                        {"id": 11, "content": "<|im_end|>", "special": True}, {"id": 12, "content": "<think>", "special": False},

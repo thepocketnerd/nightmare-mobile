@@ -53,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -108,6 +109,7 @@ fun ShellDrawer(
     load: ShellLoad?,
     onSettings: () -> Unit,
     onAbout: () -> Unit,
+    onGuide: (() -> Unit)? = null,
 ) {
     BackHandler(enabled = open, onBack = onClose)
     // ⚠⚠ The canvas lets go of its text focus as the sidebar opens: a focused prompt's caret HANDLE
@@ -226,10 +228,11 @@ fun ShellDrawer(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                     DrawerRow(Icons.Filled.Settings, stringResource(R.string.cd_settings), go(onSettings))
                     DrawerRow(Icons.Filled.Info, stringResource(R.string.drawer_about), go(onAbout))
+                    if (onGuide != null) DrawerRow(GuideIcon, stringResource(R.string.drawer_guide), go(onGuide), modifier = Modifier.testTag("drawer_guide_row"))
                     // ⭐ Support (the user, 2026-10-14): Buy Me a Coffee, with why, and the other two apps.
                     DrawerLabel(stringResource(R.string.drawer_support))
                     var supporting by remember { mutableStateOf(false) }
-                    DrawerRow(Icons.Filled.Favorite, stringResource(R.string.support_coffee)) { supporting = true }
+                    DrawerRow(Icons.Filled.Favorite, stringResource(R.string.support_coffee), { supporting = true })
                     if (supporting) SupportDialog { supporting = false }
                 }
             }
@@ -296,10 +299,10 @@ internal fun SupportDialog(onDismiss: () -> Unit) {
 
 /** ⭐ A destination in the sidebar: icon, name, ›. */
 @Composable
-private fun DrawerRow(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun DrawerRow(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),

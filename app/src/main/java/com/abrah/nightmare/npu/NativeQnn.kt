@@ -35,8 +35,12 @@ object NativeQnn {
     @Synchronized
     fun ensureLoaded() {
         if (!loaded) {
-            System.loadLibrary("nmqnn")
-            loaded = true
+            try {
+                System.loadLibrary("nmqnn")
+                loaded = true
+            } catch (e: UnsatisfiedLinkError) {
+                throw IllegalStateException("In-process NPU runner (libnmqnn.so) is not bundled in this build.", e)
+            }
         }
     }
 

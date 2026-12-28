@@ -53,4 +53,3 @@ index 7f01be6..46f770b 100644
 +        group_norm_accumulate_vector(acc, 1, x1);
      }
  }
- 

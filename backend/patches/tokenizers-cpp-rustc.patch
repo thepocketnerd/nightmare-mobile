@@ -19,4 +19,3 @@ index e8c94a3..3990ebd 100644
 +        *out_len = (&(*handle).id_to_token_result).len();
      }
  }
- 
