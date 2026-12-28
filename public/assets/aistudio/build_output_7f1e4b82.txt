@@ -1,0 +1,41 @@
+CodeOnTheGo 26.51 (C-r-1215-0149)
+[15:40:48.318] Δ6ms     Starting build...
+[15:40:48.442] Δ123ms   Warning: Unable to set daemon's environment variables to match the client because: 
+[15:40:48.442] Δ0ms       There is no native integration with this operating environment.
+[15:40:48.442] Δ0ms       If the daemon was started with a significantly different environment from the client, and your build 
+[15:40:48.442] Δ1ms       relies on environment variables, you may experience unexpected behavior.
+[15:40:48.443] Δ0ms     Daemon will be stopped at the end of the build stop command received
+[15:40:49.443] Δ1000ms  Code On the Go clean logs of gradle (9.6.1) task running....
+[15:40:49.443] Δ0ms     deleting log: daemon-23441.out.log
+[15:40:49.942] Δ499ms   Code On the Go clean logs of gradle (9.6.1) task running....
+[15:40:50.442] Δ500ms   > Task :buildSrc:compileJava UP-TO-DATE
+[15:40:50.445] Δ3ms     > Task :buildSrc:compileGroovy NO-SOURCE
+[15:40:50.445] Δ1ms     > Task :buildSrc:processResources NO-SOURCE
+[15:40:50.445] Δ0ms     > Task :buildSrc:classes UP-TO-DATE
+[15:40:50.445] Δ0ms     > Task :buildSrc:jar UP-TO-DATE
+
+[15:40:51.009] Δ0ms     [Incubating] Problems report is available at: file:///storage/emulated/0/CodeOnTheGoProjects/nightmare-mobile/build/reports/problems/problems-report.html
+
+[15:40:51.009] Δ0ms     FAILURE: Build failed with an exception.
+
+[15:40:51.009] Δ0ms     * What went wrong:
+[15:40:51.009] Δ0ms     A problem occurred configuring root project 'Nightmare-Rin'.
+[15:40:51.009] Δ0ms     > A problem occurred configuring root project 'Nightmare-Rin'.
+[15:40:51.009] Δ0ms        > Could not resolve all artifacts for configuration 'classpath'.
+[15:40:51.010] Δ1ms           > Could not find guava-33.3.1-jre.jar (com.google.guava:guava:33.3.1-jre).
+[15:40:51.010] Δ0ms             Searched in the following locations:
+[15:40:51.010] Δ0ms                 file:/data/data/org.appdevforall.codeonthego/files/home/maven/localMvnRepository/com/google/guava/guava/33.3.1-jre/guava-33.3.1-jre.jar
+
+[15:40:51.010] Δ0ms     * Try:
+[15:40:51.010] Δ0ms     > Run with --stacktrace option to get the stack trace.
+[15:40:51.010] Δ0ms     > Run with --info or --debug option to get more log output.
+[15:40:51.010] Δ0ms     > Run with --scan to get full insights from a Build Scan (powered by Develocity).
+[15:40:51.010] Δ0ms     > Get more help at https://help.gradle.org.
+
+
+[15:40:51.010] Δ0ms     You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+[15:40:51.010] Δ0ms     For more on this, please refer to https://docs.gradle.org/9.6.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+[15:40:51.010] Δ0ms     CONFIGURE FAILED in 2s
+[15:40:51.010] Δ0ms     2 actionable tasks: 2 up-to-date
