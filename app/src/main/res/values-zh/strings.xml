@@ -1650,6 +1650,7 @@
     <string name="theme_black_note">纯黑背景的深色主题：在 OLED 屏幕上更省电</string>
     <string name="accent_title">强调色</string>
     <string name="accent_note">按钮、高亮和选中的节点。节点和模型的颜色保持不变。</string>
+    <string name="accent_green">森林绿</string>
     <string name="accent_violet">紫色</string>
     <string name="accent_wallpaper">跟随壁纸</string>
     <string name="accent_blue">蓝色</string>
@@ -2014,7 +2015,7 @@
     <string name="guide_sec_more">帮助与信息</string>
     <string name="rinchat_title">RinChat</string>
     <string name="rinchat_models_title">LiteRT-LM 模型</string>
-    <string name="rinchat_models_hint">从手机存储或 USB 驱动器离线运行本地 .litertlm / .task 模型。</string>
+    <string name="rinchat_models_hint">从 Download/Nightmare/LiteRT、手机存储或 USB 驱动器离线运行本地 .litertlm / .task 模型。</string>
     <string name="rinchat_backend_title">加速后端</string>
     <string name="rinchat_pick_model_file">选择 .litertlm 文件 (存储 / USB)</string>
     <string name="rinchat_scan_folder">扫描文件夹 / USB 驱动器</string>
@@ -2076,4 +2077,15 @@
     <string name="rinchat_draw_prompt_label">画面提示词</string>
     <string name="rinchat_draw_confirm">生成</string>
     <string name="rinchat_draw_scene">绘制场景</string>
+    <string name="rinchat_conversations_title">对话列表</string>
+    <string name="rinchat_new_chat_with">与 %1$s 开始新对话</string>
+    <string name="rinchat_start_with_character">选择角色开始新对话</string>
+    <string name="rinchat_saved_conversations">已保存的对话</string>
+    <string name="rinchat_conv_meta">%1$s · %2$d 条消息</string>
+    <string name="rinchat_rename_conv">重命名对话</string>
+    <string name="rinchat_conv_title_label">对话标题</string>
+    <string name="rinchat_delete_conv_title">删除“%1$s”？</string>
+    <string name="rinchat_delete_conv_body">从 RinChat 中永久删除此对话及其消息。</string>
+    <string name="litert_backend_label">LiteRT-LM 后端</string>
+    <string name="litert_vision_unsupported">%1$s 不支持读取图像。请选择 Qwen3-VL 或支持多模态的 LiteRT-LM 模型。</string>
 </resources>

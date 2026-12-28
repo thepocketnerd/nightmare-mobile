@@ -930,8 +930,8 @@ internal fun DescribeToggle(
                         )
                     }
                     }
-                    // ⭐ TG-009: which model reads the picture, named.
-                    if (mode.vision != null) PromptModelLine(picture = true, onGetPromptModel = onGetPromptModel, beforeOffer = close)
+                    // ⭐ TG-009: which model reads the picture, named or selectable when LiteRT-LM models exist.
+                    if (mode.vision != null) PromptModelSelector(picture = true, onGetPromptModel = onGetPromptModel, beforeOffer = close)
                     Text(stringResource(R.string.describe_on_canvas), style = MaterialTheme.typography.labelLarge)
                     if (pictures.isEmpty()) {
                         Text(
@@ -1009,24 +1009,132 @@ internal fun TranslateToggle(undo: Boolean, onClick: () -> Unit, modifier: Modif
 @Composable
 internal fun PromptModelLine(picture: Boolean, onGetPromptModel: ((forEnhance: Boolean) -> Unit)?, beforeOffer: () -> Unit) {
     val appCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
-    val source = remember(picture) { com.abrah.nightmare.vlm.VisionDescriber.source(appCtx, picture) } ?: return
+    val choice = remember(picture) { com.abrah.nightmare.vlm.VisionDescriber.activeChoice(appCtx, picture) } ?: return
     val shippedLabel = stringResource(R.string.describe_vlm_label)
-    val (name, from) = com.abrah.nightmare.vlm.PromptSources.shown(source, shippedLabel)
-    Text(
-        if (from == null) stringResource(R.string.prompt_model_used, name) else stringResource(R.string.prompt_model_from, name, from),
-        style = NoteTextStyle,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    if (!source.shipped) ShippedModelLink(picture, onGetPromptModel, beforeOffer)
+    val litertSource = stringResource(R.string.prompt_model_litert_source)
+    when (choice) {
+        is com.abrah.nightmare.vlm.VisionDescriber.PromptChoiceItem.Gguf -> {
+            val (name, from) = com.abrah.nightmare.vlm.PromptSources.shown(choice.source, shippedLabel)
+            Text(
+                if (from == null) stringResource(R.string.prompt_model_used, name) else stringResource(R.string.prompt_model_from, name, from),
+                style = NoteTextStyle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (!choice.source.shipped) ShippedModelLink(picture, onGetPromptModel, beforeOffer)
+        }
+        is com.abrah.nightmare.vlm.VisionDescriber.PromptChoiceItem.LiteRt -> {
+            val name = com.abrah.nightmare.vlm.LiteRtPromptRunner.displayName(choice.entry)
+            Text(
+                stringResource(R.string.prompt_model_from, name, litertSource),
+                style = NoteTextStyle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            ShippedModelLink(picture, onGetPromptModel, beforeOffer)
+        }
+    }
 }
 
-/** ⭐ The shipped prompt model's download. ⚠ None once it is on the phone: an encoder can then be the person's own pick ([EnhanceWindow]). */
+/** ⭐ The shipped prompt model's download. ⚠ None once it is on the phone or when VLM GGUF isn't offered. */
 @Composable
 private fun ShippedModelLink(picture: Boolean, onGetPromptModel: ((forEnhance: Boolean) -> Unit)?, beforeOffer: () -> Unit) {
     val appCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
-    if (onGetPromptModel == null || remember { com.abrah.nightmare.vlm.VisionDescriber.isInstalled(appCtx) }) return
+    if (
+        onGetPromptModel == null ||
+        !com.abrah.nightmare.vlm.VisionDescriber.offered ||
+        remember { com.abrah.nightmare.vlm.VisionDescriber.isInstalled(appCtx) }
+    ) return
     StudioTextButton(onClick = { beforeOffer(); onGetPromptModel(!picture) }) {
         Text(stringResource(R.string.prompt_model_download, stringResource(R.string.describe_vlm_label)))
+    }
+}
+
+private fun choiceLabel(
+    choice: com.abrah.nightmare.vlm.VisionDescriber.PromptChoiceItem,
+    shippedLabel: String,
+    litertSource: String,
+    context: android.content.Context,
+): String = when (choice) {
+    is com.abrah.nightmare.vlm.VisionDescriber.PromptChoiceItem.Gguf -> {
+        val (name, from) = com.abrah.nightmare.vlm.PromptSources.shown(choice.source, shippedLabel)
+        if (from == null) name else context.getString(R.string.prompt_model_option, name, from)
+    }
+    is com.abrah.nightmare.vlm.VisionDescriber.PromptChoiceItem.LiteRt -> {
+        val name = com.abrah.nightmare.vlm.LiteRtPromptRunner.displayName(choice.entry)
+        context.getString(R.string.prompt_model_option, name, litertSource)
+    }
+}
+
+@Composable
+private fun PromptModelSelector(
+    picture: Boolean,
+    onGetPromptModel: ((forEnhance: Boolean) -> Unit)?,
+    beforeOffer: () -> Unit,
+) {
+    val settings = com.abrah.nightmare.vlm.EnhanceSettings
+    val vd = com.abrah.nightmare.vlm.VisionDescriber
+    val appCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val models = remember(picture) { vd.allChoices(appCtx, picture) }
+    val shippedLabel = stringResource(R.string.describe_vlm_label)
+    val litertSource = stringResource(R.string.prompt_model_litert_source)
+    val names = remember(models, shippedLabel, litertSource) {
+        models.map { choiceLabel(it, shippedLabel, litertSource, appCtx) }
+    }
+    var pickedId by remember(picture) { mutableStateOf(vd.activeChoice(appCtx, picture)?.choiceId) }
+    var backend by remember { mutableStateOf(settings.liteRtBackend(appCtx)) }
+
+    val applyPick: (com.abrah.nightmare.vlm.VisionDescriber.PromptChoiceItem) -> Unit = { c ->
+        pickedId = c.choiceId
+        when (c) {
+            is com.abrah.nightmare.vlm.VisionDescriber.PromptChoiceItem.Gguf -> {
+                if (picture) settings.setDescribeGguf(appCtx) else settings.setModel(appCtx, c.source.kind)
+            }
+            is com.abrah.nightmare.vlm.VisionDescriber.PromptChoiceItem.LiteRt -> {
+                if (picture) settings.setDescribeLiteRtModel(appCtx, c.entry) else settings.setLiteRtModel(appCtx, c.entry)
+            }
+        }
+    }
+
+    if (!picture && pickedId == null && models.isNotEmpty()) {
+        // ⭐ One NPU session (the 8 Gen 2): a big encoder runs only when picked, so none is shown as in use.
+        models.forEachIndexed { i, m ->
+            StudioTextButton(onClick = { applyPick(m) }) {
+                Text(stringResource(R.string.prompt_model_use, names[i]))
+            }
+        }
+        ShippedModelLink(picture = false, onGetPromptModel, beforeOffer = beforeOffer)
+    } else if (models.size > 1) {
+        val currentIdx = models.indexOfFirst { it.choiceId == pickedId }.coerceAtLeast(0)
+        Chooser(
+            label = stringResource(R.string.enhance_model),
+            hint = null,
+            options = names,
+            current = names[currentIdx],
+            onPick = { pickedName ->
+                val idx = names.indexOf(pickedName)
+                if (idx in models.indices) applyPick(models[idx])
+            },
+            variesInLength = true,
+        )
+        ShippedModelLink(picture = picture, onGetPromptModel, beforeOffer = beforeOffer)
+    } else {
+        PromptModelLine(picture = picture, onGetPromptModel = onGetPromptModel, beforeOffer = beforeOffer)
+    }
+
+    val active = models.firstOrNull { it.choiceId == pickedId } ?: vd.activeChoice(appCtx, picture)
+    if (active is com.abrah.nightmare.vlm.VisionDescriber.PromptChoiceItem.LiteRt) {
+        val backendOptions = remember { com.abrah.nightmare.rinchat.RinBackend.entries.map { it.label } }
+        Chooser(
+            label = stringResource(R.string.litert_backend_label),
+            hint = null,
+            options = backendOptions,
+            current = backend.label,
+            onPick = { pickedBackend ->
+                com.abrah.nightmare.rinchat.RinBackend.entries.firstOrNull { it.label == pickedBackend }?.let { b ->
+                    backend = b
+                    settings.setLiteRtBackend(appCtx, b)
+                }
+            },
+        )
     }
 }
 
@@ -1043,7 +1151,6 @@ private fun EnhanceWindow(
     onClose: () -> Unit,
 ) {
     val settings = com.abrah.nightmare.vlm.EnhanceSettings
-    val vd = com.abrah.nightmare.vlm.VisionDescriber
     val appCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val builtIn = remember(family) { com.abrah.nightmare.vlm.PromptEnhance.builtIn(family) }
     var text by remember(family) { mutableStateOf(settings.own(appCtx, family) ?: builtIn) }
@@ -1053,32 +1160,7 @@ private fun EnhanceWindow(
         title = { Text(stringResource(R.string.enhance_action)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                val models = remember { vd.enhanceChoices(appCtx) }
-                val shippedLabel = stringResource(R.string.describe_vlm_label)
-                val names = models.map { m ->
-                    val (name, from) = com.abrah.nightmare.vlm.PromptSources.shown(m, shippedLabel)
-                    if (from == null) name else stringResource(R.string.prompt_model_option, name, from)
-                }
-                var picked by remember { mutableStateOf(vd.source(appCtx, picture = false)?.kind) }
-                if (picked == null && models.isNotEmpty()) {
-                    // ⭐ One NPU session (the 8 Gen 2): a big encoder runs only when picked, so none is shown as in use.
-                    models.forEachIndexed { i, m ->
-                        StudioTextButton(onClick = { picked = m.kind; settings.setModel(appCtx, m.kind) }) {
-                            Text(stringResource(R.string.prompt_model_use, names[i]))
-                        }
-                    }
-                    ShippedModelLink(picture = false, onGetPromptModel, beforeOffer = onClose)
-                } else if (models.size > 1) {
-                    Chooser(
-                        stringResource(R.string.enhance_model), null, names,
-                        names[models.indexOfFirst { it.kind == picked }.coerceAtLeast(0)],
-                        onPick = { n -> models[names.indexOf(n)].kind.let { picked = it; settings.setModel(appCtx, it) } },
-                        variesInLength = true,
-                    )
-                    ShippedModelLink(picture = false, onGetPromptModel, beforeOffer = onClose)
-                } else {
-                    PromptModelLine(picture = false, onGetPromptModel = onGetPromptModel, beforeOffer = onClose)
-                }
+                PromptModelSelector(picture = false, onGetPromptModel = onGetPromptModel, beforeOffer = onClose)
                 androidx.compose.material3.OutlinedTextField(
                     value = text,
                     onValueChange = set,

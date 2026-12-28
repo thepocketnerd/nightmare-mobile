@@ -24,6 +24,9 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 
 /**
  * ⭐⭐ Picture to prompt with a vision language model (GitHub #120): Qwen3-VL 4B Instruct, prithivMLmods' "Unredacted
@@ -217,11 +220,83 @@ object VisionDescriber : DescribeModel {
         )
     }
 
-    /** ⭐ Enhance can run now: a source and the engine. */
-    fun canEnhance(context: Context): Boolean = VlmEngine.isInstalled(context) && source(context.applicationContext, picture = false) != null
+    internal sealed class PromptChoiceItem {
+        abstract val choiceId: String
+        data class Gguf(val source: PromptSources.Source) : PromptChoiceItem() {
+            override val choiceId: String get() = "GGUF:${source.kind.name}"
+        }
+        data class LiteRt(val entry: com.abrah.nightmare.rinchat.RinModelEntry) : PromptChoiceItem() {
+            override val choiceId: String get() = "LITERT:${entry.playablePath ?: entry.id}"
+        }
+    }
 
-    /** ⭐ Describe can run now: a source with a projector, and the engine. */
-    fun canDescribe(context: Context): Boolean = VlmEngine.isInstalled(context) && source(context.applicationContext, picture = true) != null
+    var hasLiteRt by mutableStateOf(false)
+        private set
+
+    fun refreshLiteRt(context: Context) {
+        val app = context.applicationContext
+        checkContext = app
+        hasLiteRt = LiteRtPromptRunner.availableModels(app).any { it.playablePath != null || it.safUri != null }
+    }
+
+    internal fun liteRtModels(ctx: Context): List<com.abrah.nightmare.rinchat.RinModelEntry> =
+        LiteRtPromptRunner.availableModels(ctx)
+
+    internal fun activeChoice(ctx: Context, picture: Boolean): PromptChoiceItem? {
+        val app = ctx.applicationContext
+        if (sourcePin != null || modelOverride != null) {
+            return if (offered && VlmEngine.isInstalled(app)) {
+                source(app, picture)?.let { PromptChoiceItem.Gguf(it) }
+            } else null
+        }
+        val ggufReady = offered && VlmEngine.isInstalled(app)
+        val ggufForCall = if (ggufReady) source(app, picture) else null
+        if (!picture) {
+            EnhanceSettings.liteRtModelKey(app)?.let { key ->
+                LiteRtPromptRunner.findModel(app, key)?.let { return PromptChoiceItem.LiteRt(it) }
+            }
+            if (EnhanceSettings.model(app) != null && ggufForCall != null) {
+                return PromptChoiceItem.Gguf(ggufForCall)
+            }
+            if (ggufForCall != null) return PromptChoiceItem.Gguf(ggufForCall)
+            return liteRtModels(app).firstOrNull { it.playablePath != null || it.safUri != null }
+                ?.let { PromptChoiceItem.LiteRt(it) }
+        } else {
+            EnhanceSettings.describeLiteRtKey(app)?.let { key ->
+                LiteRtPromptRunner.findModel(app, key)?.let { return PromptChoiceItem.LiteRt(it) }
+            }
+            if (EnhanceSettings.describePrefersGguf(app) && ggufForCall != null) {
+                return PromptChoiceItem.Gguf(ggufForCall)
+            }
+            if (ggufForCall != null) return PromptChoiceItem.Gguf(ggufForCall)
+            return liteRtModels(app).firstOrNull { it.playablePath != null || it.safUri != null }
+                ?.let { PromptChoiceItem.LiteRt(it) }
+        }
+    }
+
+    internal fun allChoices(ctx: Context, picture: Boolean): List<PromptChoiceItem> {
+        val app = ctx.applicationContext
+        val gguf = if (offered && VlmEngine.isInstalled(app)) {
+            if (!picture) enhanceChoices(app).map { PromptChoiceItem.Gguf(it) }
+            else PromptSources.pick(sources(app), picture = true, env(app))?.let { listOf(PromptChoiceItem.Gguf(it)) } ?: emptyList()
+        } else emptyList()
+        val litert = liteRtModels(app).map { PromptChoiceItem.LiteRt(it) }
+        return gguf + litert
+    }
+
+    /** ⭐ Enhance can run now: a GGUF source + engine, or a LiteRT-LM model. */
+    fun canEnhance(context: Context): Boolean {
+        val app = context.applicationContext
+        return (offered && VlmEngine.isInstalled(app) && source(app, picture = false) != null) ||
+            activeChoice(app, picture = false) is PromptChoiceItem.LiteRt
+    }
+
+    /** ⭐ Describe can run now: a GGUF source + projector + engine, or a LiteRT-LM model. */
+    fun canDescribe(context: Context): Boolean {
+        val app = context.applicationContext
+        return (offered && VlmEngine.isInstalled(app) && source(app, picture = true) != null) ||
+            activeChoice(app, picture = true) is PromptChoiceItem.LiteRt
+    }
 
     /**
      * ⭐ What the download popup asks for when [canEnhance] or [canDescribe] is false: the engine alone (5.5 MB) when a
@@ -248,6 +323,7 @@ object VisionDescriber : DescribeModel {
     override fun refresh(context: Context) {
         checkContext = context.applicationContext
         installed = isInstalled(context)
+        refreshLiteRt(context)
     }
 
     override fun install(context: Context, onProgress: (ModelInstaller.Progress) -> Unit, isCancelled: () -> Boolean) {
@@ -280,7 +356,10 @@ object VisionDescriber : DescribeModel {
     private val asks = Asks()
 
     /** ⭐ Audit A14-4: the dialog's Cancel. The model stops at its next word, and what it was asked is not answered. */
-    fun cancel() = asks.cancel()
+    fun cancel() {
+        asks.cancel()
+        LiteRtPromptRunner.cancelActive()
+    }
 
     @Volatile
     internal var appContext: Context? = null
@@ -343,6 +422,7 @@ object VisionDescriber : DescribeModel {
      * lets an app kill its own processes, and the native memory and the NPU sessions go with it.
      */
     private fun end() = synchronized(answering) {
+        LiteRtPromptRunner.unloadSync()
         val ctx = appContext ?: return@synchronized
         ending = processes(ctx).filter { it > 0 && it != android.os.Process.myPid() }.toSet()
         ending.forEach { Log.i(TAG, "ending the vision process $it"); android.os.Process.killProcess(it) }
@@ -354,6 +434,16 @@ object VisionDescriber : DescribeModel {
      */
     fun describe(context: Context, photo: Bitmap, style: VisionPrompts.Style, onPart: (String) -> Unit = {}): String? {
         val ctx = context.applicationContext
+        val liteRt = if (sourcePin == null && modelOverride == null) {
+            (activeChoice(ctx, picture = true) as? PromptChoiceItem.LiteRt)?.entry
+        } else null
+        if (liteRt != null) {
+            val ask = asks.next()
+            val raw = whileAnswering {
+                LiteRtPromptRunner.describe(ctx, liteRt, ask, photo, VisionPrompts.ask(style), asks, onPart)
+            }
+            return VisionPrompts.finish(style, raw)
+        }
         val source = sourceFor(ctx, picture = true)
         val ask = asks.next()
         // ⚠ A file per question: a second describe overwrote the pixels a cancelled one had not read yet.
@@ -376,6 +466,14 @@ object VisionDescriber : DescribeModel {
         val ctx = context.applicationContext
         rewriting.value = true
         try {
+            val liteRt = if (sourcePin == null && modelOverride == null) {
+                (activeChoice(ctx, picture = false) as? PromptChoiceItem.LiteRt)?.entry
+            } else null
+            if (liteRt != null) {
+                return whileAnswering {
+                    LiteRtPromptRunner.rewrite(ctx, liteRt, asks.next(), ask, asks, onPart)
+                }
+            }
             return run(ctx, sourceFor(ctx, picture = false), asks.next(), ask, null, 0, 0, onPart)
         } finally {
             rewriting.value = false

@@ -567,7 +567,7 @@ fun NodeInspector(
             describeDefault = com.abrah.nightmare.DescribeMode.defaultFor(state.workflow.graph, nodeId),
             enhanceFamily = com.abrah.nightmare.vlm.PromptEnhance.targetFor(state.workflow.graph, nodeId).instructions,
             describeVision = com.abrah.nightmare.DescribeMode.visionFor(state.workflow.graph, nodeId)
-                .takeIf { com.abrah.nightmare.vlm.VisionDescriber in com.abrah.nightmare.DescribeMode.models },
+                .takeIf { com.abrah.nightmare.vlm.VisionDescriber in com.abrah.nightmare.DescribeMode.models || com.abrah.nightmare.vlm.VisionDescriber.hasLiteRt },
             installedModels = installedModels,
             onSetModel = onSetModel,
             preview = shownId?.let(imageFor),

@@ -623,8 +623,9 @@ enum class DescribeMode(val model: DescribeModel, val vision: com.abrah.nightmar
          * one ([PromptTokens.budgetFor]'s rule).
          */
         fun defaultFor(graph: Graph, promptNode: String): DescribeMode {
-            // ⭐ The vision model once it is downloaded: 5 GB fetched on purpose is the one the person wants.
-            if (com.abrah.nightmare.vlm.VisionDescriber.installed && com.abrah.nightmare.vlm.VisionDescriber.offered) {
+            // ⭐ The vision model once it is downloaded (or when only LiteRT-LM is present): the one the person wants.
+            val vd = com.abrah.nightmare.vlm.VisionDescriber
+            if ((vd.installed && vd.offered) || (vd.hasLiteRt && !ImageCaption.installed && !ImageTagger.installed)) {
                 return visionFor(graph, promptNode)
             }
             return if (wiredSpecs(graph, promptNode).any { readsTags(it) }) TAGS else DETAILED

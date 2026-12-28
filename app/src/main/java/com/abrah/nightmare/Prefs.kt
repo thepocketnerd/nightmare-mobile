@@ -34,12 +34,12 @@ object Prefs {
     enum class Theme { SYSTEM, DARK, BLACK, LIGHT }
 
     /**
-     * ⭐ The accent colour, apart from light or dark (a tester's wish, 2026-10-24: "too monotonous"). VIOLET is the
+     * ⭐ The accent colour, apart from light or dark (a tester's wish, 2026-10-24: "too monotonous"). GREEN is the
      * default look; WALLPAPER is Android 12+'s Material You, offered only there. Stored by name. `ui/Accents.kt`.
      */
-    enum class Accent { VIOLET, WALLPAPER, BLUE, TEAL, ORANGE, PINK }
+    enum class Accent { GREEN, WALLPAPER, VIOLET, BLUE, TEAL, ORANGE, PINK }
 
-    @Volatile var accent: Accent = Accent.VIOLET
+    @Volatile var accent: Accent = Accent.GREEN
         private set
 
     /**
@@ -65,7 +65,7 @@ object Prefs {
         theme = Theme.entries.firstOrNull { it.name == raw } ?: Theme.SYSTEM
         accent = Accent.entries.firstOrNull {
             it.name == context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(KEY_ACCENT, null)
-        } ?: Accent.VIOLET
+        } ?: Accent.GREEN
         material3 = context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(KEY_MATERIAL3, false)
         downloadBase = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
             .getString(KEY_MIRROR, null)?.takeIf { it.isNotBlank() } ?: HF_ORIGIN

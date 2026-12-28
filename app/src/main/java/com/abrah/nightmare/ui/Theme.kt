@@ -29,13 +29,13 @@ import androidx.compose.ui.unit.sp
  * Material's dark defaults are blue-grey and showed through on any surface
  * that asked for one this scheme left out.
  */
-val NightSurface = Color(0xFF0D0914)   // keep in step with res/values/colors.xml
+val NightSurface = Color(0xFF060C08)   // keep in step with res/values/colors.xml
 
-// ⭐⭐ Violet Studio (the user's design pack, 2026-10-08): plum cards a step over a near-black ground, one violet
-// for filled actions (#8B4DEE: white on it is 4.78:1; the brighter #985CFF is the ACCENT, focus and accent text,
-// never a button fill). Its exact tokens are [VioletPalette]; the other accents turn its hue (`Accents.kt`).
+// ⭐⭐ Forest Green (default, matching the app icon): forest-green surfaces and primary fill (#337F50:
+// white on it is 4.89:1; #439E66 is the ACCENT, focus and accent text). Its exact tokens are [GreenPalette];
+// the other accents turn its hue (`Accents.kt`).
 /** ⭐ Focus outlines and accent text on dark — not a fill. */
-val Accent = Color(0xFF985CFF)
+val Accent = Color(0xFF439E66)
 /** ⭐ Ready / succeeded. ⚠ Readiness only — never unsaved work. */
 val Success = Color(0xFF6FE3AE)
 /** ⭐ Unsaved changes, caution. */
@@ -170,7 +170,7 @@ private fun lightStudio(p: AccentPalette) = StudioColors(
     warning = Color(0xFF8A5A00),
 )
 
-private val DarkStudio = darkStudio(VioletPalette)
+private val DarkStudio = darkStudio(GreenPalette)
 
 val LocalStudioColors = androidx.compose.runtime.staticCompositionLocalOf { DarkStudio }
 
@@ -232,8 +232,8 @@ fun NightmareTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     /** ⭐ The Black theme ([blacked]); only with [darkTheme]. */
     black: Boolean = false,
-    /** ⭐ The accent colour (`Accents.kt`); [Prefs.Accent.WALLPAPER] is Android 12+'s, violet before it. */
-    accent: Prefs.Accent = Prefs.Accent.VIOLET,
+    /** ⭐ The accent colour (`Accents.kt`); [Prefs.Accent.WALLPAPER] is Android 12+'s, forest green before it. */
+    accent: Prefs.Accent = Prefs.Accent.GREEN,
     /** ⭐ Material 3 style ([Prefs.material3]): Material's own shapes and type, and the wallpaper's colours on 12+. */
     material3: Boolean = false,
     content: @Composable () -> Unit,
@@ -283,14 +283,15 @@ internal fun paletteOf(a: Prefs.Accent): AccentPalette = when (a) {
     Prefs.Accent.TEAL -> TealPalette
     Prefs.Accent.ORANGE -> OrangePalette
     Prefs.Accent.PINK -> PinkPalette
-    Prefs.Accent.VIOLET, Prefs.Accent.WALLPAPER -> VioletPalette
+    Prefs.Accent.VIOLET -> VioletPalette
+    Prefs.Accent.GREEN, Prefs.Accent.WALLPAPER -> GreenPalette
 }
 
 /** ⭐ Whether the Material 3 style is on: [StudioControls]' buttons take Material's pill shape then. */
 val LocalMaterial3 = androidx.compose.runtime.staticCompositionLocalOf { false }
 
 /** ⚠ The wallpaper's Black layers: plain near-black greys, since its hue is not known here. */
-private val NeutralBlack = VioletPalette.let {
+private val NeutralBlack = GreenPalette.let {
     AccentPalette(
         it.fill, it.accent, it.text, it.lightFill, it.lightText, it.surface, it.card, it.raised, it.lowest, it.low,
         it.highest, it.container, it.border, it.outlineVar, it.onMuted, it.on, it.controlBorder,

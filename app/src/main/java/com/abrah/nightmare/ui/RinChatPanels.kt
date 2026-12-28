@@ -1,6 +1,7 @@
 package com.abrah.nightmare.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +47,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.abrah.nightmare.R
 import com.abrah.nightmare.rinchat.RinBackend
 import com.abrah.nightmare.rinchat.RinCharacter
+import com.abrah.nightmare.rinchat.RinConversation
+import com.abrah.nightmare.rinchat.RinConversationStore
 import com.abrah.nightmare.rinchat.RinModelEntry
 import com.abrah.nightmare.rinchat.RinModelSource
 import com.abrah.nightmare.rinchat.RinStageProgress
@@ -409,6 +412,213 @@ internal fun RinCharactersDialog(
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun RinConversationsDialog(
+    conversations: List<RinConversation>,
+    characters: List<RinCharacter>,
+    activeConversationId: String,
+    activeCharacter: RinCharacter,
+    busy: Boolean,
+    onSelectConversation: (String) -> Unit,
+    onNewConversation: (RinCharacter) -> Unit,
+    onRenameConversation: (String, String) -> Unit,
+    onDeleteConversation: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var deleting by remember { mutableStateOf<RinConversation?>(null) }
+    var renaming by remember { mutableStateOf<RinConversation?>(null) }
+
+    deleting?.let { target ->
+        ConfirmDelete(
+            title = stringResource(R.string.rinchat_delete_conv_title, target.title),
+            body = stringResource(R.string.rinchat_delete_conv_body),
+            onConfirm = { onDeleteConversation(target.id) },
+            onDismiss = { deleting = null },
+        )
+    }
+
+    renaming?.let { target ->
+        RinRenameConversationDialog(
+            initialTitle = target.title,
+            onSave = { updated ->
+                onRenameConversation(target.id, updated)
+                renaming = null
+            },
+            onDismiss = { renaming = null },
+        )
+    }
+
+    RinModalDialog(
+        title = stringResource(R.string.rinchat_conversations_title),
+        onDismiss = onDismiss,
+        actions = {
+            StudioOutlinedButton(
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth().testTag("rinchat_conversations_close"),
+            ) {
+                Text(stringResource(R.string.close))
+            }
+        },
+    ) {
+        StudioButton(
+            onClick = { onNewConversation(activeCharacter) },
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth().testTag("rinchat_new_conversation"),
+        ) {
+            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(Space.s))
+            Text(stringResource(R.string.rinchat_new_chat_with, activeCharacter.name))
+        }
+
+        SectionHeading(stringResource(R.string.rinchat_start_with_character))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(Space.s),
+        ) {
+            for (c in characters) {
+                Surface(
+                    onClick = { onNewConversation(c) },
+                    enabled = !busy,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("rinchat_new_conv_char_${c.id}"),
+                    shape = RoundedCornerShape(Radius.control),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            Icons.Filled.Add,
+                            contentDescription = null,
+                            tint = MaterialTheme.studio.accentText,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(c.name, style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+        }
+
+        SectionHeading(stringResource(R.string.rinchat_saved_conversations))
+        Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
+            for (conv in conversations) {
+                val active = conv.id == activeConversationId
+                val charName = characters.firstOrNull { it.id == conv.characterId }?.name ?: conv.characterId
+                val msgCount = conv.messages.size
+                val preview = RinConversationStore.lastPreview(conv.messages)
+                StudioCard(
+                    selected = active,
+                    onClick = if (!busy) {
+                        { onSelectConversation(conv.id) }
+                    } else null,
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    conv.title,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                                if (active) {
+                                    Text(
+                                        stringResource(R.string.rinchat_active_badge),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.studio.accentText,
+                                    )
+                                }
+                            }
+                            Text(
+                                stringResource(R.string.rinchat_conv_meta, charName, msgCount),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.studio.accentText,
+                            )
+                            if (preview.isNotBlank()) {
+                                Text(
+                                    preview,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        HintIconButton(
+                            onClick = { renaming = conv },
+                            hint = stringResource(R.string.rinchat_rename_conv),
+                            enabled = !busy,
+                            modifier = Modifier.testTag("rinchat_rename_conv_${conv.id}"),
+                        ) {
+                            Icon(Icons.Filled.Edit, contentDescription = null)
+                        }
+                        HintIconButton(
+                            onClick = { deleting = conv },
+                            hint = stringResource(R.string.delete),
+                            enabled = !busy || !active,
+                            modifier = Modifier.testTag("rinchat_delete_conv_${conv.id}"),
+                        ) {
+                            Icon(
+                                Icons.Filled.Delete,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RinRenameConversationDialog(
+    initialTitle: String,
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var title by remember(initialTitle) { mutableStateOf(initialTitle) }
+    RinModalDialog(
+        title = stringResource(R.string.rinchat_rename_conv),
+        onDismiss = onDismiss,
+        actions = {
+            DialogButtonStack {
+                StudioButton(
+                    onClick = { onSave(title) },
+                    enabled = title.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth().testTag("rinchat_rename_conv_save"),
+                ) {
+                    Text(stringResource(R.string.save))
+                }
+                StudioOutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        },
+    ) {
+        OutlinedTextField(
+            value = title,
+            onValueChange = { title = it },
+            singleLine = true,
+            label = { Text(stringResource(R.string.rinchat_conv_title_label)) },
+            modifier = Modifier.fillMaxWidth().testTag("rinchat_rename_conv_input"),
+        )
     }
 }
 

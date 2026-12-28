@@ -5788,6 +5788,7 @@ class HarnessViewModel(app: Application) : AndroidViewModel(app) {
     fun refreshDescribe() {
         val ctx = getApplication<Application>()
         com.abrah.nightmare.vlm.VlmEngineModel.refresh(ctx)
+        com.abrah.nightmare.vlm.VisionDescriber.refreshLiteRt(ctx)
         describeRows = com.abrah.nightmare.DescribeMode.models.associateWith { m ->
             m.refresh(ctx)
             // ⭐ downloads-5: a stopped download's bytes: "Incomplete", Repair, and a Delete that says what it frees.
@@ -5800,6 +5801,13 @@ class HarnessViewModel(app: Application) : AndroidViewModel(app) {
                 progress = if (installing == m.installId) installProgress else null,
                 partial = com.abrah.nightmare.ModelFiles.incomplete(m.installed, left),
             )
+        }
+    }
+
+    fun refreshPromptModels() {
+        val ctx = getApplication<Application>()
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            com.abrah.nightmare.vlm.VisionDescriber.refreshLiteRt(ctx)
         }
     }
 
@@ -5882,6 +5890,11 @@ class HarnessViewModel(app: Application) : AndroidViewModel(app) {
         val vd = com.abrah.nightmare.vlm.VisionDescriber
         val ready = if (mode.vision != null) vd.canDescribe(ctx) else mode.model.isInstalled(ctx)
         if (!ready) {
+            if (mode.vision != null && !vd.offered) {
+                toast(ctx.getString(com.abrah.nightmare.R.string.enhance_unusable))
+                done(null)
+                return
+            }
             pendingDescribe = Pair({ describePicture(picture, mode, done) }, { done(null) })
             refreshDescribe()
             missingModel = MissingModel.Describe(if (mode.vision != null) vd.missingFor(ctx, picture = true) else mode.model)
@@ -5962,10 +5975,19 @@ class HarnessViewModel(app: Application) : AndroidViewModel(app) {
     /** ⭐ A model Enhance can be told to run on: its [com.abrah.nightmare.vlm.PromptSources.Kind] by name, and as a person reads it. */
     data class PromptChoice(val kind: String, val label: String)
 
-    private fun promptChoices(): List<PromptChoice> =
-        com.abrah.nightmare.vlm.VisionDescriber.enhanceChoices(getApplication()).filter { !it.shipped }.map {
+    private fun promptChoices(): List<PromptChoice> {
+        val ctx = getApplication<Application>()
+        val vd = com.abrah.nightmare.vlm.VisionDescriber
+        val gguf = vd.enhanceChoices(ctx).filter { !it.shipped }.map {
             PromptChoice(it.kind.name, it.from?.let { from -> text(R.string.prompt_model_option, it.kind.label, from) } ?: it.kind.label)
         }
+        val litertSource = text(R.string.prompt_model_litert_source)
+        val litert = vd.liteRtModels(ctx).map { entry ->
+            val name = com.abrah.nightmare.vlm.LiteRtPromptRunner.displayName(entry)
+            PromptChoice("LITERT:${entry.playablePath ?: entry.id}", text(R.string.prompt_model_option, name, litertSource))
+        }
+        return gguf + litert
+    }
 
     /** ⭐ A picked model did not load, and is not offered again: said in one sentence, with the usual download unless that is here. */
     internal fun promptModelFailed(kind: com.abrah.nightmare.vlm.PromptSources.Kind, again: () -> Unit) {
@@ -5981,7 +6003,16 @@ class HarnessViewModel(app: Application) : AndroidViewModel(app) {
     /** ⭐ The popup's "Use …": picked as in Enhance's window, and what was asked for goes on. */
     fun usePromptModel(choice: PromptChoice) {
         val ctx = getApplication<Application>()
-        com.abrah.nightmare.vlm.PromptSources.kindNamed(choice.kind)?.let { com.abrah.nightmare.vlm.EnhanceSettings.setModel(ctx, it) }
+        if (choice.kind.startsWith("LITERT:")) {
+            val key = choice.kind.removePrefix("LITERT:")
+            com.abrah.nightmare.vlm.LiteRtPromptRunner.findModel(ctx, key)?.let {
+                com.abrah.nightmare.vlm.EnhanceSettings.setLiteRtModel(ctx, it)
+            }
+        } else {
+            com.abrah.nightmare.vlm.PromptSources.kindNamed(choice.kind)?.let {
+                com.abrah.nightmare.vlm.EnhanceSettings.setModel(ctx, it)
+            }
+        }
         val go = pendingDescribe?.first
         pendingDescribe = null
         missingModel = null

@@ -135,6 +135,12 @@ class RinChatSession(
     var attachedImage by mutableStateOf<String?>(null)
         private set
 
+    var conversations by mutableStateOf<List<RinConversation>>(emptyList())
+        private set
+
+    var activeConversationId by mutableStateOf("")
+        private set
+
     val messages = mutableStateListOf<RinMessage>()
 
     private var engine: Engine? = null
@@ -145,7 +151,18 @@ class RinChatSession(
     @Volatile private var cancelRequested = false
 
     init {
-        runCatching { resetMessagesForCharacter(activeCharacter) }
+        com.abrah.nightmare.vlm.LiteRtPromptRunner.releaseIdleChatEngine = {
+            if (!generating && !loadingModel && engine != null) {
+                closeEngineSync()
+                sessionScope.launch(Dispatchers.Main) {
+                    if (!generating && !loadingModel) {
+                        loadedModelPath = null
+                        loadedModelName = null
+                    }
+                }
+            }
+        }
+        runCatching { restoreOrCreateInitialConversation() }
         refreshModels(autoRestoreLast = true)
     }
 
@@ -160,6 +177,7 @@ class RinChatSession(
                     runCatching { RinModelStore.discoverModels(ctx) }.getOrDefault(emptyList())
                 }
                 models = found
+                com.abrah.nightmare.vlm.VisionDescriber.refreshLiteRt(ctx)
                 if (autoRestoreLast && loadedModelPath == null && !loadingModel) {
                     val savedPath = runCatching { prefs.getString(KEY_LAST_MODEL_PATH, null) }.getOrNull()
                     if (!savedPath.isNullOrBlank()) {
@@ -182,6 +200,7 @@ class RinChatSession(
                 val entry = withContext(Dispatchers.IO) { runCatching { RinModelStore.registerSingleFile(ctx, uri) }.getOrNull() }
                 val updated = withContext(Dispatchers.IO) { runCatching { RinModelStore.discoverModels(ctx) }.getOrDefault(emptyList()) }
                 models = updated
+                com.abrah.nightmare.vlm.VisionDescriber.refreshLiteRt(ctx)
                 if (entry == null) {
                     error = "Could not inspect the selected model file"
                     return@launch
@@ -201,6 +220,7 @@ class RinChatSession(
                 withContext(Dispatchers.IO) { runCatching { RinModelStore.registerFolderTree(ctx, treeUri) } }
                 val updated = withContext(Dispatchers.IO) { runCatching { RinModelStore.discoverModels(ctx) }.getOrDefault(emptyList()) }
                 models = updated
+                com.abrah.nightmare.vlm.VisionDescriber.refreshLiteRt(ctx)
                 val modelCount = updated.size
                 if (modelCount == 0) {
                     error = "No .litertlm or .task model files found in that folder"
@@ -237,6 +257,7 @@ class RinChatSession(
                 }
                 prefs.edit().remove(KEY_LAST_MODEL_PATH).commit()
                 val newEngine = withContext(Dispatchers.IO) {
+                    com.abrah.nightmare.vlm.LiteRtPromptRunner.trim()
                     closeEngineSync()
                     runCatching { Engine.setNativeMinLogSeverity(LogSeverity.ERROR) }
                     val litertBackend = when (backend) {
@@ -287,6 +308,7 @@ class RinChatSession(
                 }
                 withContext(Dispatchers.IO) { RinModelStore.deleteModel(ctx, entry) }
                 models = withContext(Dispatchers.IO) { RinModelStore.discoverModels(ctx) }
+                com.abrah.nightmare.vlm.VisionDescriber.refreshLiteRt(ctx)
             } catch (e: Throwable) {
                 error = e.message ?: "Could not delete model"
             }
@@ -294,11 +316,96 @@ class RinChatSession(
     }
 
     fun selectCharacter(character: RinCharacter) {
-        if (generating) return
+        if (generating || generatingImage) return
+        val starterOnly = messages.none { it.role == RinRole.USER } &&
+            messages.all { it.generatedImages.isEmpty() }
+        if (starterOnly) {
+            activeCharacter = character
+            prefs.edit().putString(KEY_CHAR_ID, character.id).apply()
+            resetMessagesForCharacter(character)
+            updateActiveConversationMeta(
+                newCharacterId = character.id,
+                newTitle = character.name,
+                bumpTimestamp = false,
+            )
+            invalidateNativeConversation()
+        } else {
+            createConversation(character)
+        }
+    }
+
+    fun createConversation(character: RinCharacter = activeCharacter) {
+        if (generating || generatingImage) return
+        persistActiveConversation(bumpTimestamp = false)
         activeCharacter = character
         prefs.edit().putString(KEY_CHAR_ID, character.id).apply()
+        attachedImage = null
+        error = null
         resetMessagesForCharacter(character)
-        conversationDirty = true
+        val created = RinConversation(
+            id = RinConversationStore.newId(),
+            characterId = character.id,
+            title = character.name,
+            updatedAtMs = System.currentTimeMillis(),
+            messages = messages.toList(),
+            customTitle = false,
+        )
+        conversations = listOf(created) + conversations
+        activeConversationId = created.id
+        prefs.edit().putString(KEY_ACTIVE_CONV_ID, created.id).apply()
+        invalidateNativeConversation()
+        flushConversationsToDisk()
+    }
+
+    fun selectConversation(conversationId: String) {
+        if (generating || generatingImage) return
+        if (conversationId == activeConversationId) return
+        persistActiveConversation(bumpTimestamp = false)
+        val target = conversations.firstOrNull { it.id == conversationId } ?: return
+        activeConversationId = target.id
+        prefs.edit().putString(KEY_ACTIVE_CONV_ID, target.id).apply()
+        val charMatch = characters.firstOrNull { it.id == target.characterId } ?: activeCharacter
+        activeCharacter = charMatch
+        prefs.edit().putString(KEY_CHAR_ID, charMatch.id).apply()
+        attachedImage = null
+        error = null
+        messages.clear()
+        messages.addAll(target.messages)
+        invalidateNativeConversation()
+    }
+
+    fun renameConversation(conversationId: String, newTitle: String) {
+        val clean = newTitle.trim()
+        if (clean.isEmpty()) return
+        conversations = conversations.map { c ->
+            if (c.id == conversationId) c.copy(title = clean, customTitle = true) else c
+        }
+        flushConversationsToDisk()
+    }
+
+    fun deleteConversation(conversationId: String) {
+        if ((generating || generatingImage) && conversationId == activeConversationId) return
+        val remaining = conversations.filterNot { it.id == conversationId }
+        if (remaining.isEmpty()) {
+            conversations = emptyList()
+            createConversation(activeCharacter)
+            return
+        }
+        conversations = remaining
+        if (conversationId == activeConversationId) {
+            val next = remaining.first()
+            activeConversationId = next.id
+            prefs.edit().putString(KEY_ACTIVE_CONV_ID, next.id).apply()
+            val charMatch = characters.firstOrNull { it.id == next.characterId } ?: activeCharacter
+            activeCharacter = charMatch
+            prefs.edit().putString(KEY_CHAR_ID, charMatch.id).apply()
+            attachedImage = null
+            error = null
+            messages.clear()
+            messages.addAll(next.messages)
+            invalidateNativeConversation()
+        }
+        flushConversationsToDisk()
     }
 
     fun saveCharacter(character: RinCharacter) {
@@ -308,13 +415,10 @@ class RinChatSession(
                     RinCharacterStore.saveCustomCharacter(ctx, character)
                 }
                 characters = updated
-                val saved = updated.firstOrNull { it.name == character.name && !it.builtIn }
-                    ?: updated.firstOrNull { it.id == character.id }
+                val saved = updated.firstOrNull { it.id == character.id && !it.builtIn }
+                    ?: updated.firstOrNull { it.name == character.name && !it.builtIn }
                 if (saved != null) {
-                    activeCharacter = saved
-                    prefs.edit().putString(KEY_CHAR_ID, saved.id).apply()
-                    resetMessagesForCharacter(saved)
-                    conversationDirty = true
+                    selectCharacter(saved)
                 }
             } catch (e: Throwable) {
                 error = e.message ?: "Could not save character"
@@ -331,10 +435,16 @@ class RinChatSession(
                 }
                 characters = updated
                 if (activeCharacter.id == id) {
-                    activeCharacter = updated.firstOrNull() ?: RinCharacterStore.builtIns.first()
-                    prefs.edit().putString(KEY_CHAR_ID, activeCharacter.id).apply()
-                    resetMessagesForCharacter(activeCharacter)
-                    conversationDirty = true
+                    val fallback = updated.firstOrNull() ?: RinCharacterStore.builtIns.first()
+                    activeCharacter = fallback
+                    prefs.edit().putString(KEY_CHAR_ID, fallback.id).apply()
+                    resetMessagesForCharacter(fallback)
+                    updateActiveConversationMeta(
+                        newCharacterId = fallback.id,
+                        newTitle = fallback.name,
+                        bumpTimestamp = false,
+                    )
+                    invalidateNativeConversation()
                 }
             } catch (e: Throwable) {
                 error = e.message ?: "Could not delete character"
@@ -352,10 +462,7 @@ class RinChatSession(
                     }
                     characters = updated
                     val added = updated.firstOrNull { it.id == card.id } ?: card
-                    activeCharacter = added
-                    prefs.edit().putString(KEY_CHAR_ID, added.id).apply()
-                    resetMessagesForCharacter(added)
-                    conversationDirty = true
+                    selectCharacter(added)
                 }.onFailure { err ->
                     error = err.message ?: "Could not import character card"
                 }
@@ -398,6 +505,7 @@ class RinChatSession(
         conversationDirty = true
         if (userChanged && messages.size == 1 && messages.first().role == RinRole.CHARACTER) {
             resetMessagesForCharacter(activeCharacter)
+            persistActiveConversation(bumpTimestamp = false)
         }
         if (backendChanged && loadedModelPath != null) {
             val current = models.firstOrNull { it.playablePath == loadedModelPath }
@@ -433,11 +541,7 @@ class RinChatSession(
     }
 
     fun newChat() {
-        if (generating) return
-        attachedImage = null
-        error = null
-        resetMessagesForCharacter(activeCharacter)
-        conversationDirty = true
+        createConversation(activeCharacter)
     }
 
     fun send(text: String) {
@@ -449,6 +553,7 @@ class RinChatSession(
             error = null
             attachedImage = null
             messages += RinMessage(msgIds.getAndIncrement(), RinRole.USER, clean, imagePath = img)
+            persistActiveConversation(bumpTimestamp = true)
             generateImage(drawPrompt, targetMessageId = null)
             return
         }
@@ -459,6 +564,7 @@ class RinChatSession(
         error = null
         attachedImage = null
         messages += RinMessage(msgIds.getAndIncrement(), RinRole.USER, clean, imagePath = img)
+        persistActiveConversation(bumpTimestamp = true)
         streamReply(promptText = clean, imagePath = img)
     }
 
@@ -535,6 +641,7 @@ class RinChatSession(
                     }
                 }
                 if (errMsg != null) error = errMsg
+                if (paths.isNotEmpty()) persistActiveConversation(bumpTimestamp = true)
             } catch (_: CancellationException) {
                 // Cancelled cleanly
             } catch (e: Throwable) {
@@ -557,6 +664,7 @@ class RinChatSession(
                         text = "",
                         generatedImages = paths,
                     )
+                    persistActiveConversation(bumpTimestamp = true)
                 }
             } catch (e: Throwable) {
                 android.util.Log.e("RinChatSession", "Failed to show pictures", e)
@@ -586,6 +694,7 @@ class RinChatSession(
             messages.removeAt(messages.lastIndex)
         }
         conversationDirty = true
+        persistActiveConversation(bumpTimestamp = true)
         streamReply(promptText = lastUser.text, imagePath = lastUser.imagePath)
     }
 
@@ -606,6 +715,7 @@ class RinChatSession(
     }
 
     fun onCleared() {
+        com.abrah.nightmare.vlm.LiteRtPromptRunner.releaseIdleChatEngine = null
         stop()
         closeEngineAsync()
         runCatching { sessionScope.coroutineContext[Job]?.cancelChildren() }
@@ -706,6 +816,7 @@ class RinChatSession(
                 conversationDirty = true
             } finally {
                 generating = false
+                persistActiveConversation(bumpTimestamp = true)
             }
         }
     }
@@ -776,6 +887,115 @@ class RinChatSession(
         }
     }
 
+    private fun restoreOrCreateInitialConversation() {
+        val loaded = runCatching { RinConversationStore.loadAll(ctx) }.getOrDefault(emptyList())
+        val maxExistingId = loaded.asSequence()
+            .flatMap { it.messages.asSequence() }
+            .maxOfOrNull { it.id } ?: 0L
+        msgIds.set((maxExistingId + 1L).coerceAtLeast(1L))
+        val savedConvId = runCatching { prefs.getString(KEY_ACTIVE_CONV_ID, null) }.getOrNull()
+        val chosen = loaded.firstOrNull { it.id == savedConvId } ?: loaded.firstOrNull()
+        if (chosen != null) {
+            conversations = loaded
+            activeConversationId = chosen.id
+            val charMatch = characters.firstOrNull { it.id == chosen.characterId } ?: activeCharacter
+            activeCharacter = charMatch
+            messages.clear()
+            messages.addAll(chosen.messages)
+        } else {
+            resetMessagesForCharacter(activeCharacter)
+            val created = RinConversation(
+                id = RinConversationStore.newId(),
+                characterId = activeCharacter.id,
+                title = activeCharacter.name,
+                updatedAtMs = System.currentTimeMillis(),
+                messages = messages.toList(),
+                customTitle = false,
+            )
+            conversations = listOf(created)
+            activeConversationId = created.id
+            prefs.edit().putString(KEY_ACTIVE_CONV_ID, created.id).apply()
+            RinConversationStore.saveAll(ctx, conversations)
+        }
+    }
+
+    private fun updateActiveConversationMeta(
+        newCharacterId: String,
+        newTitle: String,
+        bumpTimestamp: Boolean,
+    ) {
+        val snapshotMsgs = messages.toList()
+        val now = System.currentTimeMillis()
+        val updated = conversations.map { c ->
+            if (c.id == activeConversationId) {
+                c.copy(
+                    characterId = newCharacterId,
+                    title = if (c.customTitle && c.title.isNotBlank()) c.title else newTitle,
+                    updatedAtMs = if (bumpTimestamp) now else c.updatedAtMs,
+                    messages = snapshotMsgs,
+                )
+            } else {
+                c
+            }
+        }
+        conversations = if (bumpTimestamp) updated.sortedByDescending { it.updatedAtMs } else updated
+        flushConversationsToDisk()
+    }
+
+    private fun persistActiveConversation(bumpTimestamp: Boolean) {
+        if (activeConversationId.isBlank()) return
+        val snapshotMsgs = messages.toList()
+        val now = System.currentTimeMillis()
+        var found = false
+        val updated = conversations.map { c ->
+            if (c.id == activeConversationId) {
+                found = true
+                val charName = characters.firstOrNull { it.id == c.characterId }?.name ?: activeCharacter.name
+                c.copy(
+                    title = RinConversationStore.deriveTitle(
+                        messages = snapshotMsgs,
+                        characterName = charName,
+                        existingTitle = c.title,
+                        customTitle = c.customTitle,
+                    ),
+                    updatedAtMs = if (bumpTimestamp) now else c.updatedAtMs,
+                    messages = snapshotMsgs,
+                )
+            } else {
+                c
+            }
+        }
+        val finalList = if (found) updated else {
+            listOf(
+                RinConversation(
+                    id = activeConversationId,
+                    characterId = activeCharacter.id,
+                    title = RinConversationStore.deriveTitle(snapshotMsgs, activeCharacter.name),
+                    updatedAtMs = now,
+                    messages = snapshotMsgs,
+                ),
+            ) + updated
+        }
+        conversations = if (bumpTimestamp) finalList.sortedByDescending { it.updatedAtMs } else finalList
+        flushConversationsToDisk()
+    }
+
+    private fun flushConversationsToDisk() {
+        val snapshot = conversations
+        sessionScope.launch(Dispatchers.IO) {
+            RinConversationStore.saveAll(ctx, snapshot)
+        }
+    }
+
+    private fun invalidateNativeConversation() {
+        val old = conversation
+        conversation = null
+        conversationDirty = true
+        if (old != null) {
+            sessionScope.launch(Dispatchers.IO) { runCatching { old.close() } }
+        }
+    }
+
     private fun closeEngineSync() {
         runCatching { conversation?.close() }
         conversation = null
@@ -800,6 +1020,7 @@ class RinChatSession(
         private val IMAGE_TAG_RE = Regex("""\[\s*(?:image|draw|img)\s*:\s*([^\]]+)\]""", RegexOption.IGNORE_CASE)
         private const val PREFS = "rinchat_prefs"
         private const val KEY_CHAR_ID = "char_id"
+        private const val KEY_ACTIVE_CONV_ID = "active_conversation_id"
         private const val KEY_USER_NAME = "user_name"
         private const val KEY_SYSTEM_OVERRIDE = "system_override"
         private const val KEY_BACKEND = "backend"

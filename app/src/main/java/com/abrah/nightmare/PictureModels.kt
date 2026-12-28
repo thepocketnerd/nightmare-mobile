@@ -32,6 +32,8 @@ object PictureModels {
         com.abrah.nightmare.pose.DepthEstimator.trim()
         IpAdapter.trim()
         DescribeMode.models.forEach { it.trim() }
+        // Ensure LiteRT-LM prompt engine also releases before diffusion renders on devices where VisionDescriber isn't in DescribeMode.models.
+        com.abrah.nightmare.vlm.VisionDescriber.trim()
         // ⚠ On the NPU, not the CPU, and the one this list missed from 1.6.205 to 1.6.216 ([LivePortrait]'s idle note).
         com.abrah.nightmare.portrait.LivePortrait.trim()
         // ⭐ Audit A09-2: the inspector's kept tiles, up to 32 MiB of pictures nothing on screen may need.

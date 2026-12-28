@@ -1664,6 +1664,7 @@
 <string name="theme_black_note">完全な黒の背景によるダークテーマ：OLED 画面で電力を節約できます</string>
 <string name="accent_title">アクセントカラー</string>
 <string name="accent_note">ボタン、ハイライト、選択中のノードの色です。ノードやモデルの色は変わりません。</string>
+<string name="accent_green">フォレストグリーン</string>
 <string name="accent_violet">バイオレット</string>
 <string name="accent_wallpaper">壁紙から</string>
 <string name="accent_blue">ブルー</string>
@@ -2028,7 +2029,7 @@
     <string name="guide_sec_more">ヘルプと情報</string>
     <string name="rinchat_title">RinChat</string>
     <string name="rinchat_models_title">LiteRT-LM モデル</string>
-    <string name="rinchat_models_hint">端末ストレージまたはUSBドライブのローカル .litertlm / .task モデルをオンデバイスで実行します。</string>
+    <string name="rinchat_models_hint">Download/Nightmare/LiteRT、端末ストレージ、またはUSBドライブのローカル .litertlm / .task モデルをオンデバイスで実行します。</string>
     <string name="rinchat_backend_title">アクセラレータ</string>
     <string name="rinchat_pick_model_file">.litertlm ファイルを選択 (端末 / USB)</string>
     <string name="rinchat_scan_folder">フォルダ / USB ドライブをスキャン</string>
@@ -2090,4 +2091,15 @@
     <string name="rinchat_draw_prompt_label">画像プロンプト</string>
     <string name="rinchat_draw_confirm">生成</string>
     <string name="rinchat_draw_scene">画像を生成</string>
+    <string name="rinchat_conversations_title">会話</string>
+    <string name="rinchat_new_chat_with">%1$s と新しい会話</string>
+    <string name="rinchat_start_with_character">キャラクターを選んで開始</string>
+    <string name="rinchat_saved_conversations">保存された会話</string>
+    <string name="rinchat_conv_meta">%1$s · %2$d 件</string>
+    <string name="rinchat_rename_conv">会話名を変更</string>
+    <string name="rinchat_conv_title_label">会話タイトル</string>
+    <string name="rinchat_delete_conv_title">「%1$s」を削除しますか？</string>
+    <string name="rinchat_delete_conv_body">この会話とメッセージを RinChat から完全に削除します。</string>
+    <string name="litert_backend_label">LiteRT-LM バックエンド</string>
+    <string name="litert_vision_unsupported">%1$s は画像の読み込みに対応していません。Qwen3-VL またはマルチモーダル対応の LiteRT-LM モデルを選んでください。</string>
 </resources>

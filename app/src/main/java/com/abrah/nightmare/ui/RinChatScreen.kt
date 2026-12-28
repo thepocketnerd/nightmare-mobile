@@ -27,7 +27,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
@@ -74,8 +73,8 @@ fun RinChatScreen(
 ) {
     var showModels by rememberSaveable { mutableStateOf(false) }
     var showCharacters by rememberSaveable { mutableStateOf(false) }
+    var showConversations by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
-    var confirmingClear by remember { mutableStateOf(false) }
     var drawForMessage by remember { mutableStateOf<Pair<Long?, String>?>(null) }
 
     val pickModelLauncher = rememberLauncherForActivityResult(
@@ -97,16 +96,6 @@ fun RinChatScreen(
     }
 
     val pickImage = com.abrah.nightmare.canvas.rememberImagePick(onPicked = session::attachImage)
-
-    if (confirmingClear) {
-        ConfirmDelete(
-            title = stringResource(R.string.rinchat_new_chat_title),
-            body = stringResource(R.string.rinchat_new_chat_body),
-            onConfirm = session::newChat,
-            onDismiss = { confirmingClear = false },
-            confirmLabel = stringResource(R.string.rinchat_new_chat_confirm),
-        )
-    }
 
     if (showModels) {
         RinModelsDialog(
@@ -144,12 +133,33 @@ fun RinChatScreen(
         RinCharactersDialog(
             characters = session.characters,
             activeCharacterId = session.activeCharacter.id,
-            generating = session.generating,
+            generating = session.generating || session.generatingImage,
             onSelect = session::selectCharacter,
             onSave = session::saveCharacter,
             onDelete = session::deleteCharacter,
             onImportCard = { importCardLauncher.launch(arrayOf("application/json", "image/png", "*/*")) },
             onDismiss = { showCharacters = false },
+        )
+    }
+
+    if (showConversations) {
+        RinConversationsDialog(
+            conversations = session.conversations,
+            characters = session.characters,
+            activeConversationId = session.activeConversationId,
+            activeCharacter = session.activeCharacter,
+            busy = session.generating || session.generatingImage,
+            onSelectConversation = { id ->
+                session.selectConversation(id)
+                showConversations = false
+            },
+            onNewConversation = { character ->
+                session.createConversation(character)
+                showConversations = false
+            },
+            onRenameConversation = session::renameConversation,
+            onDeleteConversation = session::deleteConversation,
+            onDismiss = { showConversations = false },
         )
     }
 
@@ -181,16 +191,16 @@ fun RinChatScreen(
             characterName = session.activeCharacter.name,
             loadedModelName = session.loadedModelName,
             backendLabel = session.backend.label,
+            conversationCount = session.conversations.size,
             loadingModel = session.loadingModel,
-            generating = session.generating,
-            canClear = !session.generating && session.messages.size > 1,
+            generating = session.generating || session.generatingImage,
             onOpenCharacters = { showCharacters = true },
+            onOpenConversations = { showConversations = true },
             onOpenModels = {
                 session.refreshModels(autoRestoreLast = false)
                 showModels = true
             },
             onOpenSettings = { showSettings = true },
-            onRequestNewChat = { confirmingClear = true },
         )
 
         session.error?.let { msg ->
@@ -221,6 +231,7 @@ fun RinChatScreen(
         }
 
         RinMessageList(
+            conversationId = session.activeConversationId,
             messages = session.messages,
             characterName = session.activeCharacter.name,
             busy = session.generating || session.loadingModel,
@@ -263,13 +274,13 @@ private fun RinHeaderBar(
     characterName: String,
     loadedModelName: String?,
     backendLabel: String,
+    conversationCount: Int,
     loadingModel: Boolean,
     generating: Boolean,
-    canClear: Boolean,
     onOpenCharacters: () -> Unit,
+    onOpenConversations: () -> Unit,
     onOpenModels: () -> Unit,
     onOpenSettings: () -> Unit,
-    onRequestNewChat: () -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth(),
@@ -299,7 +310,7 @@ private fun RinHeaderBar(
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 112.dp),
+                    modifier = Modifier.widthIn(max = 104.dp),
                 )
             }
         }
@@ -343,13 +354,33 @@ private fun RinHeaderBar(
             }
         }
 
-        HintIconButton(
-            onClick = onRequestNewChat,
-            hint = stringResource(R.string.rinchat_new_chat),
-            enabled = canClear,
-            modifier = Modifier.testTag("rinchat_new_chat_button"),
+        Surface(
+            onClick = onOpenConversations,
+            enabled = !generating,
+            modifier = Modifier
+                .widthIn(min = 48.dp)
+                .heightIn(min = 48.dp)
+                .testTag("rinchat_conversations_button"),
+            shape = RoundedCornerShape(Radius.control),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         ) {
-            Icon(Icons.Filled.Delete, contentDescription = null)
+            Row(
+                Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Icon(
+                    AgentIcon,
+                    contentDescription = stringResource(R.string.rinchat_conversations_title),
+                    tint = MaterialTheme.studio.accentText,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = conversationCount.coerceAtLeast(1).toString(),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
         }
 
         HintIconButton(
@@ -422,6 +453,7 @@ private fun RinNoModelBanner(
 
 @Composable
 private fun RinMessageList(
+    conversationId: String,
     messages: List<RinMessage>,
     characterName: String,
     busy: Boolean,
@@ -434,10 +466,17 @@ private fun RinMessageList(
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
-    var follow by remember { mutableStateOf(true) }
+    var follow by remember(conversationId) { mutableStateOf(true) }
     val dragging by listState.interactionSource.collectIsDraggedAsState()
     val countState by rememberUpdatedState(messages.size)
     val live = runLog?.takeIf { it.running }
+
+    LaunchedEffect(conversationId) {
+        follow = true
+        if (messages.isNotEmpty()) {
+            runCatching { listState.scrollToItem((messages.size - 1).coerceAtLeast(0)) }
+        }
+    }
 
     LaunchedEffect(listState) {
         snapshotFlow { dragging to listState.canScrollForward }.collect { (drag, more) ->
@@ -447,7 +486,7 @@ private fun RinMessageList(
 
     val lastTextLen = messages.lastOrNull()?.text?.length ?: 0
     val lastImgCount = messages.lastOrNull()?.generatedImages?.size ?: 0
-    LaunchedEffect(messages.size, lastTextLen, lastImgCount, busy, live?.lines?.size) {
+    LaunchedEffect(conversationId, messages.size, lastTextLen, lastImgCount, busy, live?.lines?.size) {
         if (follow && countState > 0) {
             val extra = (if (live != null) 1 else 0) + (if (busy) 1 else 0)
             val target = (countState - 1 + extra).coerceAtLeast(0)

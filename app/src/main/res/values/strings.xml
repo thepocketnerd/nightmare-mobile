@@ -1683,6 +1683,7 @@
     <string name="theme_black_note">Dark with true-black backgrounds: saves power on OLED screens</string>
     <string name="accent_title">Accent colour</string>
     <string name="accent_note">Buttons, highlights and the selected node. Node and model colours stay the same.</string>
+    <string name="accent_green">Forest green</string>
     <string name="accent_violet">Violet</string>
     <string name="accent_wallpaper">From your wallpaper</string>
     <string name="accent_blue">Blue</string>
@@ -2048,7 +2049,7 @@
     <string name="guide_sec_more">Help and info</string>
     <string name="rinchat_title">RinChat</string>
     <string name="rinchat_models_title">LiteRT-LM models</string>
-    <string name="rinchat_models_hint">Run local .litertlm or .task models on-device from phone storage or a USB drive.</string>
+    <string name="rinchat_models_hint">Run local .litertlm or .task models on-device from Download/Nightmare/LiteRT, phone storage, or a USB drive.</string>
     <string name="rinchat_backend_title">Accelerator backend</string>
     <string name="rinchat_pick_model_file">Pick .litertlm file (Storage / USB)</string>
     <string name="rinchat_scan_folder">Scan folder / USB drive</string>
@@ -2110,4 +2111,16 @@
     <string name="rinchat_draw_prompt_label">Visual prompt</string>
     <string name="rinchat_draw_confirm">Generate</string>
     <string name="rinchat_draw_scene">Draw scene</string>
+    <string name="rinchat_conversations_title">Conversations</string>
+    <string name="rinchat_new_chat_with">New chat with %1$s</string>
+    <string name="rinchat_start_with_character">Start chat with character</string>
+    <string name="rinchat_saved_conversations">Saved conversations</string>
+    <string name="rinchat_conv_meta">%1$s · %2$d msgs</string>
+    <string name="rinchat_rename_conv">Rename chat</string>
+    <string name="rinchat_conv_title_label">Conversation title</string>
+    <string name="rinchat_delete_conv_title">Delete “%1$s”?</string>
+    <string name="rinchat_delete_conv_body">Permanently removes this conversation and its messages from RinChat.</string>
+    <string name="prompt_model_litert_source" translatable="false">LiteRT-LM</string>
+    <string name="litert_backend_label">LiteRT-LM backend</string>
+    <string name="litert_vision_unsupported">%1$s does not support reading images. Choose Qwen3-VL or a multimodal LiteRT-LM model.</string>
 </resources>

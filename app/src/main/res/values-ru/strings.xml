@@ -1680,6 +1680,7 @@
     <string name="theme_black_note">Тёмная с настоящим чёрным фоном: экономит заряд на OLED-экранах</string>
     <string name="accent_title">Цвет акцента</string>
     <string name="accent_note">Кнопки, выделение и выбранный узел. Цвета узлов и моделей не меняются.</string>
+    <string name="accent_green">Лесной зелёный</string>
     <string name="accent_violet">Фиолетовый</string>
     <string name="accent_wallpaper">Из обоев</string>
     <string name="accent_blue">Синий</string>
@@ -2048,7 +2049,7 @@
     <string name="guide_sec_more">Справка и сведения</string>
     <string name="rinchat_title">RinChat</string>
     <string name="rinchat_models_title">Модели LiteRT-LM</string>
-    <string name="rinchat_models_hint">Запускайте локальные модели .litertlm и .task из памяти устройства или с USB-накопителя.</string>
+    <string name="rinchat_models_hint">Запускайте локальные модели .litertlm и .task из Download/Nightmare/LiteRT, памяти устройства или с USB-накопителя.</string>
     <string name="rinchat_backend_title">Ускоритель</string>
     <string name="rinchat_pick_model_file">Выбрать .litertlm (Память / USB)</string>
     <string name="rinchat_scan_folder">Сканировать папку / USB-диск</string>
@@ -2110,4 +2111,15 @@
     <string name="rinchat_draw_prompt_label">Визуальный промпт</string>
     <string name="rinchat_draw_confirm">Создать</string>
     <string name="rinchat_draw_scene">Нарисовать сцену</string>
+    <string name="rinchat_conversations_title">Диалоги</string>
+    <string name="rinchat_new_chat_with">Новый чат с %1$s</string>
+    <string name="rinchat_start_with_character">Начать чат с персонажем</string>
+    <string name="rinchat_saved_conversations">Сохранённые диалоги</string>
+    <string name="rinchat_conv_meta">%1$s · %2$d сообщ.</string>
+    <string name="rinchat_rename_conv">Переименовать чат</string>
+    <string name="rinchat_conv_title_label">Название диалога</string>
+    <string name="rinchat_delete_conv_title">Удалить «%1$s»?</string>
+    <string name="rinchat_delete_conv_body">Безвозвратно удаляет этот диалог и его сообщения из RinChat.</string>
+    <string name="litert_backend_label">Бэкенд LiteRT-LM</string>
+    <string name="litert_vision_unsupported">%1$s не поддерживает чтение изображений. Выберите Qwen3-VL или мультимодальную модель LiteRT-LM.</string>
 </resources>

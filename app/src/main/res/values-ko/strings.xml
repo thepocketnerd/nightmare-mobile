@@ -1646,6 +1646,7 @@
     <string name="theme_black_note">진짜 검정 배경의 어둡게: OLED 화면에서 전력을 아낍니다</string>
     <string name="accent_title">강조 색</string>
     <string name="accent_note">버튼, 하이라이트, 선택된 노드. 노드와 모델 색은 그대로입니다.</string>
+    <string name="accent_green">포레스트 그린</string>
     <string name="accent_violet">보라</string>
     <string name="accent_wallpaper">배경화면에서</string>
     <string name="accent_blue">파랑</string>
@@ -2008,7 +2009,7 @@
     <string name="guide_sec_more">도움말 및 정보</string>
     <string name="rinchat_title">RinChat</string>
     <string name="rinchat_models_title">LiteRT-LM 모델</string>
-    <string name="rinchat_models_hint">기기 저장소 또는 USB 드라이브에 있는 .litertlm / .task 모델을 오프라인으로 실행합니다.</string>
+    <string name="rinchat_models_hint">Download/Nightmare/LiteRT, 기기 저장소 또는 USB 드라이브에 있는 .litertlm / .task 모델을 오프라인으로 실행합니다.</string>
     <string name="rinchat_backend_title">가속기 백엔드</string>
     <string name="rinchat_pick_model_file">.litertlm 파일 선택 (저장소 / USB)</string>
     <string name="rinchat_scan_folder">폴더 / USB 드라이브 스캔</string>
@@ -2070,4 +2071,15 @@
     <string name="rinchat_draw_prompt_label">이미지 프롬프트</string>
     <string name="rinchat_draw_confirm">생성</string>
     <string name="rinchat_draw_scene">장면 그리기</string>
+    <string name="rinchat_conversations_title">대화 목록</string>
+    <string name="rinchat_new_chat_with">%1$s님과 새 대화</string>
+    <string name="rinchat_start_with_character">캐릭터로 새 대화 시작</string>
+    <string name="rinchat_saved_conversations">저장된 대화</string>
+    <string name="rinchat_conv_meta">%1$s · %2$d개 메시지</string>
+    <string name="rinchat_rename_conv">대화 이름 변경</string>
+    <string name="rinchat_conv_title_label">대화 제목</string>
+    <string name="rinchat_delete_conv_title">“%1$s” 대화를 삭제할까요?</string>
+    <string name="rinchat_delete_conv_body">이 대화와 메시지를 RinChat에서 영구적으로 삭제합니다.</string>
+    <string name="litert_backend_label">LiteRT-LM 백엔드</string>
+    <string name="litert_vision_unsupported">%1$s 모델은 이미지 읽기를 지원하지 않습니다. Qwen3-VL 또는 멀티모달 LiteRT-LM 모델을 선택해 주세요.</string>
 </resources>

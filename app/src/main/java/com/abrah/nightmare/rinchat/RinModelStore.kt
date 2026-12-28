@@ -48,6 +48,7 @@ object RinModelStore {
     private const val PREFS = "rinchat_prefs"
     private const val KEY_FOLDERS = "saf_folders"
     private const val KEY_FILES = "saf_files"
+    private const val LITE_RT_FOLDER = "LiteRT"
     private val EXTENSIONS = setOf("litertlm", "task")
 
     fun stagedDir(context: Context): File = runCatching {
@@ -120,23 +121,31 @@ object RinModelStore {
     fun discoverModels(context: Context): List<RinModelEntry> = runCatching {
         val out = linkedMapOf<String, RinModelEntry>()
 
-        // 1. Models already inside app storage & fallback internal storage
+        // 1. Models in Downloads/Nightmare/LiteRT, app storage & fallback internal storage
         val dirs = linkedSetOf<File>()
-        runCatching { dirs += stagedDir(context) }
-        runCatching { dirs += fallbackStagedDir(context) }
+        val hasAllFilesAccess = runCatching { ModelStorage.hasAccess() }.getOrDefault(false)
         runCatching {
-            val root = ModelStorage.root(context)
-            dirs += File(root, "models")
-        }
-        if (runCatching { ModelStorage.hasAccess() }.getOrDefault(false)) {
-            runCatching {
-                val dl = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-                if (dl != null) {
-                    dirs += File(dl, ModelStorage.FOLDER)
+            val dl = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            if (dl != null) {
+                val nightmareDir = File(dl, ModelStorage.FOLDER)
+                val liteRtDir = File(nightmareDir, LITE_RT_FOLDER)
+                if (hasAllFilesAccess && ModelStorage.place(context) == ModelStorage.Place.DOWNLOAD) {
+                    runCatching { liteRtDir.mkdirs() }
+                }
+                dirs += liteRtDir
+                if (hasAllFilesAccess) {
+                    dirs += nightmareDir
                     dirs += dl
                 }
             }
         }
+        runCatching {
+            val root = ModelStorage.root(context)
+            dirs += File(root, LITE_RT_FOLDER)
+            dirs += File(root, "models")
+        }
+        runCatching { dirs += stagedDir(context) }
+        runCatching { dirs += fallbackStagedDir(context) }
 
         for (dir in dirs) {
             if (!runCatching { dir.isDirectory }.getOrDefault(false)) continue
@@ -299,10 +308,10 @@ object RinModelStore {
         val files = mutableListOf<File>()
         val children = runCatching { dir.listFiles() }.getOrNull().orEmpty()
         for (child in children) {
-            val isFile = runCatching { child.isFile }.getOrDefault(false)
+            val isFile = runCatching { child.isFile && child.canRead() }.getOrDefault(false)
             if (isFile && isModelFileName(child.name)) {
                 files += child
-            } else if (!isFile && maxDepth > 0 && !child.name.startsWith(".")) {
+            } else if (!runCatching { child.isFile }.getOrDefault(false) && maxDepth > 0 && !child.name.startsWith(".")) {
                 val isDir = runCatching { child.isDirectory }.getOrDefault(false)
                 if (isDir) files += scanLocalDir(child, maxDepth - 1)
             }

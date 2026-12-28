@@ -91,7 +91,7 @@ fun SettingsScreen(
     theme: Prefs.Theme,
     onTheme: (Prefs.Theme) -> Unit,
     /** ⭐ The accent colour, apart from the theme (`ui/Accents.kt`). */
-    accent: Prefs.Accent = Prefs.Accent.VIOLET,
+    accent: Prefs.Accent = Prefs.Accent.GREEN,
     onAccent: (Prefs.Accent) -> Unit = {},
     /** ⭐ Material 3 style ([Prefs.material3]). */
     material3: Boolean = false,
@@ -1356,6 +1356,7 @@ private fun AccentSwatches(accent: Prefs.Accent, onAccent: (Prefs.Accent) -> Uni
 }
 
 private fun accentName(a: Prefs.Accent): Int = when (a) {
+    Prefs.Accent.GREEN -> R.string.accent_green
     Prefs.Accent.VIOLET -> R.string.accent_violet
     Prefs.Accent.WALLPAPER -> R.string.accent_wallpaper
     Prefs.Accent.BLUE -> R.string.accent_blue

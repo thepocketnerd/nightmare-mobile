@@ -94,7 +94,7 @@ object CanvasColors {
      * ⭐ The selection hue and a selected node's raised body, in the accent the theme picked (`NightmareTheme`,
      * `ui/Accents.kt`), already for this light or dark. Violet's are the original (dark, light) pairs.
      */
-    var selection by androidx.compose.runtime.mutableStateOf(Color(0xFF9B6BFF) to Color(0xFF26263A))
+    var selection by androidx.compose.runtime.mutableStateOf(Color(0xFF4BB071) to Color(0xFF1D2B22))
 
     val selectedStroke get() = selection.first
 

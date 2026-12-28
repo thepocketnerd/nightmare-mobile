@@ -129,7 +129,11 @@ class MainActivity : LanguageActivity() {
     override fun onStart() {
         super.onStart()
         BackendIdle.visible()
-        runCatching { harnessViewModel().backOnScreen() }
+        runCatching {
+            val vm = harnessViewModel()
+            vm.backOnScreen()
+            vm.refreshPromptModels()
+        }
     }
 
     /**
@@ -809,7 +813,7 @@ fun HarnessScreen(
             onPickMask = vm::pickMask,
             onAutoSubject = vm::autoSubject,
             onTranslate = vm::translatePrompt,
-            onEnhance = if (com.abrah.nightmare.vlm.VisionDescriber.offered) vm::enhancePrompt else null,
+            onEnhance = if (com.abrah.nightmare.vlm.VisionDescriber.offered || com.abrah.nightmare.vlm.VisionDescriber.hasLiteRt) vm::enhancePrompt else null,
             onGetPromptModel = vm::offerPromptModel,
             onDescribe = vm::describePicture,
             onCancelRun = vm::requestCancelRun,

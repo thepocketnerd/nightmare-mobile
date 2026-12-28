@@ -42,7 +42,38 @@ internal class AccentPalette(
     val lightCanvasSel: Color,
 )
 
-/** ⭐ Violet Studio, the default: the values `Theme.kt` always had. */
+/** ⭐ Forest Green, the default look matching the app icon (#337F50). */
+internal val GreenPalette = AccentPalette(
+    fill = Color(0xFF337F50),
+    accent = Color(0xFF439E66),
+    text = Color(0xFF62AE80),
+    lightFill = Color(0xFF2E794B),
+    lightText = Color(0xFF216C3E),
+    surface = Color(0xFF060C08),
+    card = Color(0xFF0E1A13),
+    raised = Color(0xFF132419),
+    lowest = Color(0xFF040906),
+    low = Color(0xFF0A140E),
+    highest = Color(0xFF182C20),
+    container = Color(0xFF15301F),
+    border = Color(0xFF1F3728),
+    outlineVar = Color(0xFF172B1F),
+    onMuted = Color(0xFF98B3A2),
+    on = Color(0xFFEAF3ED),
+    controlBorder = Color(0xFF4A735A),
+    bLow = Color(0xFF060A07),
+    bCont = Color(0xFF0D130F),
+    bHigh = Color(0xFF121B16),
+    bHighest = Color(0xFF1A251E),
+    canvasSel = Color(0xFF1D2B22),
+    lightContainer = Color(0xFFD9EEE1),
+    lightOnContainer = Color(0xFF0B2013),
+    canvasStroke = Color(0xFF4BB071),
+    lightCanvasStroke = Color(0xFF2E794B),
+    lightCanvasSel = Color(0xFFE3F2E9),
+)
+
+/** ⭐ Violet Studio preset. */
 internal val VioletPalette = AccentPalette(
     fill = Color(0xFF8B4DEE),
     accent = Color(0xFF985CFF),
