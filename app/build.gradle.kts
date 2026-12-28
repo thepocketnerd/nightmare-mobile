@@ -8,7 +8,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.abrah.nightmare"
+        applicationId = "com.aistudio.nightmarerin.kqzmxp"
         minSdk = 31
         targetSdk = 36
         versionCode = 809
