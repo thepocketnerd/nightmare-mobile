@@ -1659,7 +1659,7 @@ private fun Header(version: String = HARNESS_VERSION, onBack: () -> Unit = {}) {
     // name its build is unattributable, which is why the push rule in CLAUDE.md
     // bumps versionCode every time.
     ScreenHeader(
-        "Nightmare",
+        stringResource(R.string.app_name),
         onClose = onBack,
         modifier = Modifier.padding(top = 16.dp),
     ) {

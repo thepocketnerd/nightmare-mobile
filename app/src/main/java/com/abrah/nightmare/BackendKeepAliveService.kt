@@ -214,7 +214,7 @@ class BackendKeepAliveService : LanguageService() {
                 context, 2, Intent(context, BackendKeepAliveService::class.java).setAction(ACTION_FREE), flags,
             )
             return Notification.Builder(context, CHANNEL)
-                .setContentTitle("Nightmare")
+                .setContentTitle(context.getString(R.string.app_name))
                 .setContentText(text)
                 .setSmallIcon(android.R.drawable.stat_notify_sync)
                 .setOngoing(true)

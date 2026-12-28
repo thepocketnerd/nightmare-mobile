@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Nightmare"
+rootProject.name = "Nightmare-rin"
 include(":app")

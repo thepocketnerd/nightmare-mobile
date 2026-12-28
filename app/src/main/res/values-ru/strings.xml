@@ -2001,7 +2001,7 @@
     <string name="start_model_size">Загрузка: %1$s</string>
     <string name="start_model_picture">Картинки %1$s</string>
     <string name="start_model_picture_time">%1$s примерно за %2$d с</string>
-    <string name="app_name">Nightmare</string>
+    <string name="app_name">Nightmare-rin</string>
     <string name="bar_steps_route">Шагов: %1$d · %2$s</string>
     <string name="bar_steps">Шагов: %1$d</string>
     <string name="mode_tab_steps">Шаги</string>

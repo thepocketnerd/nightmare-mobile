@@ -284,10 +284,11 @@ fun BrandMark(modifier: Modifier = Modifier, version: String = "") {
         val room = maxWidth - 40.dp - 12.dp - versionW
         // ⚠ Measured, not guessed from the width: a font-scale setting moves
         // the answer as much as the screen does.
-        val size = remember(room, base, version) {
+        val appName = stringResource(com.abrah.nightmare.R.string.app_name)
+        val size = remember(room, base, version, appName) {
             var sp = base.fontSize.value
             while (sp > 14f && with(density) {
-                    measurer.measure("Nightmare", base.copy(fontSize = sp.sp)).size.width.toDp()
+                    measurer.measure(appName, base.copy(fontSize = sp.sp)).size.width.toDp()
                 } > room) sp -= 1f
             sp.sp
         }
@@ -303,7 +304,7 @@ fun BrandMark(modifier: Modifier = Modifier, version: String = "") {
                     .clip(RoundedCornerShape(11.dp)),
             )
             Text(
-                "Nightmare",
+                appName,
                 style = base.copy(
                     fontSize = size,
                     // ⭐ The logo's own violet, fading to lavender.
