@@ -36,6 +36,11 @@ val NightSurface = Color(0xFF060C08)   // keep in step with res/values/colors.xm
 // the other accents turn its hue (`Accents.kt`).
 /** ⭐ Focus outlines and accent text on dark — not a fill. */
 val Accent = Color(0xFF439E66)
+/** ⭐ Brand wordmark gradient matching `brand_logo.png` (#449662 → #266E42). */
+val BrandTitleStartDark = Color(0xFF449662)
+val BrandTitleEndDark = Color(0xFF9BD8B2)
+val BrandTitleStartLight = Color(0xFF266E42)
+val BrandTitleEndLight = Color(0xFF449662)
 /** ⭐ Ready / succeeded. ⚠ Readiness only — never unsaved work. */
 val Success = Color(0xFF6FE3AE)
 /** ⭐ Unsaved changes, caution. */

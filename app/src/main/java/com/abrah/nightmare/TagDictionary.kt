@@ -163,7 +163,7 @@ object TagDictionary {
         val seen = HashSet<String>()
         return lines.mapNotNull { raw ->
             val cells = csvCells(raw.trim())
-            val tag = cells.getOrNull(0)?.trim()?.removePrefix("﻿").orEmpty()
+            val tag = cells.getOrNull(0)?.trim()?.removePrefix("\uFEFF").orEmpty()
             if (tag.isEmpty() || !seen.add(tag)) return@mapNotNull null
             val aliases = cells.getOrNull(3)?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
             Entry(
@@ -182,7 +182,7 @@ object TagDictionary {
         for (raw in lines) {
             val cells = csvCells(raw.trim())
             if (cells.size < 2) continue
-            val tag = cells[0].trim().removePrefix("﻿")
+            val tag = cells[0].trim().removePrefix("\uFEFF")
             val tr = cells.drop(1).map { it.trim() }.lastOrNull { it.isNotEmpty() && it.toIntOrNull() == null }
             if (tag.isNotEmpty() && tr != null) map[tag] = tr
         }

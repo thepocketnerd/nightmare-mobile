@@ -233,14 +233,27 @@ object VisionDescriber : DescribeModel {
     var hasLiteRt by mutableStateOf(false)
         private set
 
+    @Volatile
+    private var cachedLiteRt: List<com.abrah.nightmare.rinchat.RinModelEntry>? = null
+
     fun refreshLiteRt(context: Context) {
         val app = context.applicationContext
         checkContext = app
-        hasLiteRt = LiteRtPromptRunner.availableModels(app).any { it.playablePath != null || it.safUri != null }
+        val found = LiteRtPromptRunner.availableModels(app)
+        cachedLiteRt = found
+        hasLiteRt = found.any { it.playablePath != null || it.safUri != null }
     }
 
     internal fun liteRtModels(ctx: Context): List<com.abrah.nightmare.rinchat.RinModelEntry> =
-        LiteRtPromptRunner.availableModels(ctx)
+        cachedLiteRt ?: LiteRtPromptRunner.availableModels(ctx.applicationContext).also { cachedLiteRt = it }
+
+    private fun findLiteRtCached(ctx: Context, key: String?): com.abrah.nightmare.rinchat.RinModelEntry? {
+        if (key.isNullOrBlank()) return null
+        val all = liteRtModels(ctx)
+        return all.firstOrNull { it.id == key }
+            ?: all.firstOrNull { it.playablePath != null && it.playablePath == key }
+            ?: all.firstOrNull { it.name.equals(key, ignoreCase = true) }
+    }
 
     internal fun activeChoice(ctx: Context, picture: Boolean): PromptChoiceItem? {
         val app = ctx.applicationContext
@@ -253,7 +266,7 @@ object VisionDescriber : DescribeModel {
         val ggufForCall = if (ggufReady) source(app, picture) else null
         if (!picture) {
             EnhanceSettings.liteRtModelKey(app)?.let { key ->
-                LiteRtPromptRunner.findModel(app, key)?.let { return PromptChoiceItem.LiteRt(it) }
+                findLiteRtCached(app, key)?.let { return PromptChoiceItem.LiteRt(it) }
             }
             if (EnhanceSettings.model(app) != null && ggufForCall != null) {
                 return PromptChoiceItem.Gguf(ggufForCall)
@@ -263,7 +276,7 @@ object VisionDescriber : DescribeModel {
                 ?.let { PromptChoiceItem.LiteRt(it) }
         } else {
             EnhanceSettings.describeLiteRtKey(app)?.let { key ->
-                LiteRtPromptRunner.findModel(app, key)?.let { return PromptChoiceItem.LiteRt(it) }
+                findLiteRtCached(app, key)?.let { return PromptChoiceItem.LiteRt(it) }
             }
             if (EnhanceSettings.describePrefersGguf(app) && ggufForCall != null) {
                 return PromptChoiceItem.Gguf(ggufForCall)

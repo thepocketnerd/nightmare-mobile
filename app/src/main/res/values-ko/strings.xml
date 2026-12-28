@@ -4,7 +4,7 @@
       한국어. ⚠ 키와 %1$s 순서는 values/strings.xml을 그대로 따릅니다. 위치 지정
       표식은 영어와 어순이 달라질 수 있도록 있는 것입니다.
     -->
-    <string name="app_name">Nightmare-rin</string>
+    <string name="app_name">Nightmare-Rin</string>
 
     <string name="nav_models">모델</string>
     <string name="nav_flows">플로우</string>
@@ -258,7 +258,7 @@
     <string name="anima_seq_dit">Anima DiT 순차 로딩</string>
     <string name="anima_seq_dit_hint">Anima 저용량 RAM 모드에서만: DiT 반쪽 두 개를 동시에 메모리에 두지 않습니다. RAM이 12GB인데 Anima 저용량 RAM 모드로도 실행되지 않으면 켜세요. 스텝마다 느려집니다.</string>
     <string name="wan_stream">비디오: 모델 스트리밍</string>
-    <string name="wan_stream_hint">Wan은 모델을 메모리에 두지 않고 저장소에서 스트리밍합니다. 약 30% 느립니다. 비디오가 색 격자나 노이즈로 나오면 켜세요</string>
+    <string name="wan_stream_hint" formatted="false">Wan은 모델을 메모리에 두지 않고 저장소에서 스트리밍합니다. 약 30% 느립니다. 비디오가 색 격자나 노이즈로 나오면 켜세요</string>
     <string name="cn_label">ControlNet</string>
     <string name="cn_pose">자세</string>
     <string name="cn_kind_pose">고른 준비된 자세로 사람을 그립니다</string>

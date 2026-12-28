@@ -11,7 +11,7 @@
       word order can move. Several of these read backwards in Russian if the
       value is pinned to the end.
     -->
-<string name="app_name">Nightmare-rin</string>
+<string name="app_name">Nightmare-Rin</string>
 <!-- Canvas: the top bar and the run bar. -->
 <string name="nav_models">モデル</string>
 <string name="nav_flows">フロー</string>
@@ -270,7 +270,7 @@
 <string name="anima_seq_dit">Anima DiT シーケンシャル読み込み</string>
 <string name="anima_seq_dit_hint">Anima 低 RAM モード使用時のみ有効です。DiT の両半分を同時にメモリに保持しません。RAM 12GB でも Anima 低 RAM モードで動作しない場合は有効にしてください。1ステップあたり遅くなります。</string>
 <string name="wan_stream">動画: モデルをストリーミング</string>
-<string name="wan_stream_hint">Wan はモデルをメモリに保持せず、ストレージからストリーミングします。約30%遅くなります。動画が色のグリッドやノイズになる場合はオンにしてください</string>
+<string name="wan_stream_hint" formatted="false">Wan はモデルをメモリに保持せず、ストレージからストリーミングします。約30%遅くなります。動画が色のグリッドやノイズになる場合はオンにしてください</string>
 <string name="cn_label">ControlNet</string>
 <string name="cn_pose">ポーズ</string>
 <string name="cn_kind_pose">タップした既成のポーズで人物を描きます</string>

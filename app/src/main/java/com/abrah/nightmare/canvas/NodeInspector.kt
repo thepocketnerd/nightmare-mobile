@@ -2228,19 +2228,20 @@ internal fun NodeInspectorBody(
             // a thing the user had not tried to do yet.
             // ⚠ Nor for the video models (the user, 2026-10-30: "why does it say to wire an image in default view"):
             // Text to video has no picture by design, and the way to one is Swap flow to Image to video.
-            if (node.type in com.abrah.nightmare.IMAGE_SAMPLER_TYPES || node.type in com.abrah.nightmare.VIDEO_MODEL_TYPES) Unit else
-            // ⚠ Says WHY there is no framing view. It no longer says "press Run
-            // once": the input is resolved on demand when it can be
-            // (`HarnessViewModel.resolveInputPreview`), so the only cases left
-            // are genuinely missing input -- nothing wired, or no photo picked.
-            Text(
-                if (node.inputs.containsKey("image"))
-                    stringResource(R.string.inspector_no_picture_load)
-                else
-                    stringResource(R.string.inspector_wire_image),
-                style = NoteTextStyle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (node.type !in com.abrah.nightmare.IMAGE_SAMPLER_TYPES && node.type !in com.abrah.nightmare.VIDEO_MODEL_TYPES) {
+                // ⚠ Says WHY there is no framing view. It no longer says "press Run
+                // once": the input is resolved on demand when it can be
+                // (`HarnessViewModel.resolveInputPreview`), so the only cases left
+                // are genuinely missing input -- nothing wired, or no photo picked.
+                Text(
+                    if (node.inputs.containsKey("image"))
+                        stringResource(R.string.inspector_no_picture_load)
+                    else
+                        stringResource(R.string.inspector_wire_image),
+                    style = NoteTextStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
 
         // ⚠ Which knob's batch popup is open, or null. Local: an unanswered

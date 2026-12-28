@@ -143,19 +143,33 @@ class RinChatSession(
 
     val messages = mutableStateListOf<RinMessage>()
 
-    private var engine: Engine? = null
-    private var conversation: Conversation? = null
-    private var conversationDirty = true
+    private val engineLock = Any()
+    @Volatile private var engine: Engine? = null
+    @Volatile private var conversation: Conversation? = null
+    @Volatile private var conversationDirty = true
     private var activeJob: Job? = null
     private var imageJob: Job? = null
     @Volatile private var cancelRequested = false
 
     init {
         com.abrah.nightmare.vlm.LiteRtPromptRunner.releaseIdleChatEngine = {
-            if (!generating && !loadingModel && engine != null) {
-                closeEngineSync()
+            val released = synchronized(engineLock) {
+                if (!generating && !loadingModel && !generatingImage && engine != null) {
+                    val c = conversation
+                    val e = engine
+                    conversation = null
+                    engine = null
+                    conversationDirty = true
+                    c to e
+                } else {
+                    null
+                }
+            }
+            if (released != null) {
+                runCatching { released.first?.close() }
+                runCatching { released.second?.close() }
                 sessionScope.launch(Dispatchers.Main) {
-                    if (!generating && !loadingModel) {
+                    if (!generating && !loadingModel && !generatingImage && engine == null) {
                         loadedModelPath = null
                         loadedModelName = null
                     }
@@ -274,9 +288,19 @@ class RinChatSession(
                     )
                     Engine(cfg).also { it.initialize() }
                 }
-                engine = newEngine
-                conversation = null
-                conversationDirty = true
+                val old = synchronized(engineLock) {
+                    val prev = conversation to engine
+                    engine = newEngine
+                    conversation = null
+                    conversationDirty = true
+                    prev
+                }
+                if (old.first != null || old.second != null) {
+                    sessionScope.launch(Dispatchers.IO) {
+                        runCatching { old.first?.close() }
+                        runCatching { old.second?.close() }
+                    }
+                }
                 loadedModelPath = localFile.absolutePath
                 loadedModelName = entry.name
                 prefs.edit().putString(KEY_LAST_MODEL_PATH, localFile.absolutePath).apply()
@@ -734,8 +758,8 @@ class RinChatSession(
             val startedMs = System.currentTimeMillis()
             try {
                 withContext(Dispatchers.IO) {
-                    val conv = if (conversation == null || conversationDirty) {
-                        runCatching { conversation?.close() }
+                    val (existingConv, isDirty) = synchronized(engineLock) { conversation to conversationDirty }
+                    val conv = if (existingConv == null || isDirty) {
                         val history = messages.dropLast(2).mapNotNull { m ->
                             if (m.text.isBlank()) null
                             else when (m.role) {
@@ -754,12 +778,26 @@ class RinChatSession(
                             ),
                             maxOutputToken = maxTokens,
                         )
-                        activeEngine.createConversation(cfg).also {
-                            conversation = it
-                            conversationDirty = false
+                        val created = activeEngine.createConversation(cfg)
+                        val oldToClose = synchronized(engineLock) {
+                            if (engine !== activeEngine) {
+                                created
+                            } else {
+                                val prev = conversation
+                                conversation = created
+                                conversationDirty = false
+                                prev
+                            }
+                        }
+                        if (oldToClose !== created) {
+                            runCatching { oldToClose?.close() }
+                            created
+                        } else {
+                            runCatching { created.close() }
+                            throw CancellationException("Engine changed")
                         }
                     } else {
-                        conversation!!
+                        existingConv
                     }
 
                     val contents = if (imagePath != null) {
@@ -788,7 +826,7 @@ class RinChatSession(
                         }
                 }
                 val elapsedSec = ((System.currentTimeMillis() - startedMs).coerceAtLeast(1L)) / 1000.0
-                val statsText = String.format("%.1fs · %s", elapsedSec, backend.label)
+                val statsText = String.format(java.util.Locale.US, "%.1fs · %s", elapsedSec, backend.label)
                 val (cleanText, imagePrompt) = parseReplyAndImageTag(acc.toString())
                 if (replyIndex < messages.size && messages[replyIndex].id == replyId) {
                     if (cleanText.isEmpty() && imagePrompt.isNullOrBlank()) {
@@ -988,26 +1026,37 @@ class RinChatSession(
     }
 
     private fun invalidateNativeConversation() {
-        val old = conversation
-        conversation = null
-        conversationDirty = true
+        val old = synchronized(engineLock) {
+            val prev = conversation
+            conversation = null
+            conversationDirty = true
+            prev
+        }
         if (old != null) {
             sessionScope.launch(Dispatchers.IO) { runCatching { old.close() } }
         }
     }
 
     private fun closeEngineSync() {
-        runCatching { conversation?.close() }
-        conversation = null
-        runCatching { engine?.close() }
-        engine = null
+        val (c, e) = synchronized(engineLock) {
+            val pair = conversation to engine
+            conversation = null
+            engine = null
+            conversationDirty = true
+            pair
+        }
+        runCatching { c?.close() }
+        runCatching { e?.close() }
     }
 
     private fun closeEngineAsync() {
-        val c = conversation
-        val e = engine
-        conversation = null
-        engine = null
+        val (c, e) = synchronized(engineLock) {
+            val pair = conversation to engine
+            conversation = null
+            engine = null
+            conversationDirty = true
+            pair
+        }
         if (c != null || e != null) {
             sessionScope.launch(Dispatchers.IO) {
                 runCatching { c?.close() }

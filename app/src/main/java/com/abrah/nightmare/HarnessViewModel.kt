@@ -5944,6 +5944,11 @@ class HarnessViewModel(app: Application) : AndroidViewModel(app) {
         }
         // ⭐ TG-009: the shipped model, else an installed image model's text encoder ([com.abrah.nightmare.vlm.PromptSources]).
         if (!vd.canEnhance(ctx)) {
+            if (!vd.offered) {
+                toast(ctx.getString(R.string.enhance_unusable))
+                done(null)
+                return
+            }
             pendingDescribe = Pair({ enhancePrompt(nodeId, param, seed, done) }, { done(null) })
             refreshDescribe()
             // ⭐ On one NPU session (the 8 Gen 2) a big encoder is offered beside the download; elsewhere there is none to offer here.

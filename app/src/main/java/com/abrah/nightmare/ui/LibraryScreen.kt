@@ -303,13 +303,20 @@ fun BrandMark(modifier: Modifier = Modifier, version: String = "") {
                     .size(40.dp)
                     .clip(RoundedCornerShape(11.dp)),
             )
+            val lightSurface = MaterialTheme.colorScheme.surface.red > 0.5f &&
+                MaterialTheme.colorScheme.surface.green > 0.5f &&
+                MaterialTheme.colorScheme.surface.blue > 0.5f
             Text(
                 appName,
                 style = base.copy(
                     fontSize = size,
-                    // ⭐ The logo's own violet, fading to lavender.
+                    // The logo's own forest green (#449662 / #266E42), fading to a lighter sage on dark.
                     brush = androidx.compose.ui.graphics.Brush.linearGradient(
-                        listOf(Color(0xFF9B6BFF), Color(0xFFD9C8FF)),
+                        if (lightSurface) {
+                            listOf(BrandTitleStartLight, BrandTitleEndLight)
+                        } else {
+                            listOf(BrandTitleStartDark, BrandTitleEndDark)
+                        },
                     ),
                 ),
                 maxLines = 1,

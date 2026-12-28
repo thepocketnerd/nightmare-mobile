@@ -10,7 +10,7 @@
       word order can move. Several of these read backwards in Russian if the
       value is pinned to the end.
     -->
-    <string name="app_name">Nightmare-rin</string>
+    <string name="app_name">Nightmare-Rin</string>
 
     <!-- Canvas: the top bar and the run bar. -->
     <string name="nav_models">Models</string>
@@ -278,7 +278,7 @@
     <string name="anima_seq_dit">Anima DiT sequential loading</string>
     <string name="anima_seq_dit_hint">Only with Anima low RAM mode: never keep both DiT halves in memory at the same time. Enable this if you have 12GB RAM but Anima low RAM mode still cannot run. Slower per step.</string>
     <string name="wan_stream">Video: stream the model</string>
-    <string name="wan_stream_hint">Wan streams its model from storage instead of holding it in memory. About 30% slower. Turn it on if your videos come out as a coloured grid or noise</string>
+    <string name="wan_stream_hint" formatted="false">Wan streams its model from storage instead of holding it in memory. About 30% slower. Turn it on if your videos come out as a coloured grid or noise</string>
     <string name="cn_label">ControlNet</string>
     <string name="cn_pose">Pose</string>
     <string name="cn_kind_pose">Draws the person in the ready pose you tap</string>

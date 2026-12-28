@@ -257,6 +257,7 @@ object SafetensorsGguf {
     }
 
     /** [n] output rows of [rowOut] values: the first [real] from [raw] (rows of [rowIn]), the rest and every row's tail zero. */
+    @Suppress("HalfFloat")
     private fun encode(t: Tensor, rule: Rule, firstRow: Long, raw: ByteArray, real: Int, n: Int, rowIn: Int, rowOut: Int, width: Int): ByteArray {
         if (t.type == BF16 || t.type == F16) {
             val outB = ByteArray(n * rowOut * 2)
@@ -288,6 +289,7 @@ object SafetensorsGguf {
     }
 
     /** ggml's block_q8_0: an fp16 scale, then 32 int8s — `d = max|x| / 127`, round half to even. */
+    @Suppress("HalfFloat")
     internal fun q8_0(x: FloatArray): ByteArray {
         val blocks = x.size / 32
         val out = ByteBuffer.allocate(blocks * 34).order(ByteOrder.LITTLE_ENDIAN)
@@ -310,6 +312,7 @@ object SafetensorsGguf {
      * magnitude with its sign, then 16 bytes, value `j` in the low half of byte `j` and value `j + 16` in the high half,
      * each `min(15, trunc(x / d + 8.5))`; the engine reads `(q - 8) * d`.
      */
+    @Suppress("HalfFloat")
     internal fun q4_0(x: FloatArray): ByteArray {
         val blocks = x.size / 32
         val out = ByteBuffer.allocate(blocks * 18).order(ByteOrder.LITTLE_ENDIAN)

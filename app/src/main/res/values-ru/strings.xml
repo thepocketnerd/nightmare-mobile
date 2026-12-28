@@ -258,7 +258,7 @@
     <string name="anima_seq_dit">Anima: поочерёдная загрузка DiT</string>
     <string name="anima_seq_dit_hint">Только в режиме малой памяти Anima: две половины DiT никогда не хранятся в памяти одновременно. Включите, если у вас 12 ГБ памяти, а режим малой памяти Anima всё равно не запускается. Каждый шаг медленнее.</string>
     <string name="wan_stream">Видео: потоковая загрузка модели</string>
-    <string name="wan_stream_hint">Wan читает модель из памяти устройства, а не держит её в ОЗУ. Примерно на 30% медленнее. Включите, если видео выходит цветной сеткой или шумом</string>
+    <string name="wan_stream_hint" formatted="false">Wan читает модель из памяти устройства, а не держит её в ОЗУ. Примерно на 30% медленнее. Включите, если видео выходит цветной сеткой или шумом</string>
     <string name="cn_label">ControlNet</string>
     <string name="cn_pose">Поза</string>
     <string name="cn_kind_pose">Рисует человека в выбранной готовой позе</string>
@@ -566,19 +566,19 @@
     <string name="results_only_picture_to_flow">В схему можно отправить только изображение</string>
     <string name="results_kept_mb">Сохранено: %1$d · %2$d МБ</string>
     <plurals name="results_share_count">
-        <item quantity="one">Поделиться</item>
+        <item quantity="one">Поделиться (%1$d)</item>
         <item quantity="few">Поделиться (%1$d)</item>
         <item quantity="many">Поделиться (%1$d)</item>
         <item quantity="other">Поделиться (%1$d)</item>
     </plurals>
     <plurals name="results_share_images">
-        <item quantity="one">Поделиться изображением</item>
+        <item quantity="one">Поделиться %1$d изображением</item>
         <item quantity="few">Поделиться %1$d изображениями</item>
         <item quantity="many">Поделиться %1$d изображениями</item>
         <item quantity="other">Поделиться %1$d изображения</item>
     </plurals>
     <plurals name="results_share_workflows">
-        <item quantity="one">Поделиться процессом</item>
+        <item quantity="one">Поделиться %1$d процессом</item>
         <item quantity="few">Поделиться %1$d процессами</item>
         <item quantity="many">Поделиться %1$d процессами</item>
         <item quantity="other">Поделиться %1$d процесса</item>
@@ -2002,7 +2002,7 @@
     <string name="start_model_size">Загрузка: %1$s</string>
     <string name="start_model_picture">Картинки %1$s</string>
     <string name="start_model_picture_time">%1$s примерно за %2$d с</string>
-    <string name="app_name">Nightmare-rin</string>
+    <string name="app_name">Nightmare-Rin</string>
     <string name="bar_steps_route">Шагов: %1$d · %2$s</string>
     <string name="bar_steps">Шагов: %1$d</string>
     <string name="mode_tab_steps">Шаги</string>

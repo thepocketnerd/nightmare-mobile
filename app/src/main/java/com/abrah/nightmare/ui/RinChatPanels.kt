@@ -973,7 +973,11 @@ private fun RinModalDialog(
 internal fun formatRinBytes(bytes: Long): String {
     if (bytes <= 0L) return ""
     val gb = bytes / (1024.0 * 1024.0 * 1024.0)
-    if (gb >= 1.0) return String.format("%.2f GB", gb)
+    if (gb >= 1.0) return String.format(java.util.Locale.US, "%.2f GB", gb)
     val mb = bytes / (1024.0 * 1024.0)
-    return if (mb >= 1.0) String.format("%.0f MB", mb) else String.format("%.0f KB", bytes / 1024.0)
+    return if (mb >= 1.0) {
+        String.format(java.util.Locale.US, "%.0f MB", mb)
+    } else {
+        String.format(java.util.Locale.US, "%.0f KB", bytes / 1024.0)
+    }
 }
