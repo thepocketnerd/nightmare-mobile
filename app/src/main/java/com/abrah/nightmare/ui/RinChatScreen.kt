@@ -40,11 +40,9 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -65,7 +63,6 @@ import com.abrah.nightmare.rinchat.RinChatSession
 import com.abrah.nightmare.rinchat.RinMessage
 import com.abrah.nightmare.rinchat.RinRole
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -439,7 +436,6 @@ private fun RinMessageList(
     val listState = rememberLazyListState()
     var follow by remember { mutableStateOf(true) }
     val dragging by listState.interactionSource.collectIsDraggedAsState()
-    val scope = rememberCoroutineScope()
     val countState by rememberUpdatedState(messages.size)
     val live = runLog?.takeIf { it.running }
 
@@ -455,7 +451,7 @@ private fun RinMessageList(
         if (follow && countState > 0) {
             val extra = (if (live != null) 1 else 0) + (if (busy) 1 else 0)
             val target = (countState - 1 + extra).coerceAtLeast(0)
-            scope.launch { listState.animateScrollToItem(target) }
+            runCatching { listState.animateScrollToItem(target) }
         }
     }
 

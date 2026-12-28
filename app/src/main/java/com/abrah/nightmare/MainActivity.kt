@@ -780,12 +780,21 @@ fun HarnessScreen(
             // panel fought the keyboard and covered Run).
             agentContent = { m ->
                 com.abrah.nightmare.ui.PanelCard(m.padding(horizontal = com.abrah.nightmare.ui.SCREEN_GUTTER).padding(top = 8.dp)) {
-                    com.abrah.nightmare.ui.RinChatScreen(
-                        vm.rinChat,
-                        modifier = Modifier.padding(com.abrah.nightmare.ui.PANEL_PAD),
-                        runLog = vm.runLog,
-                        runAspect = com.abrah.nightmare.canvas.runAspect(vm.canvas.workflow.graph, vm.nodeTypes),
-                    )
+                    val sessionResult = runCatching { vm.rinChat }
+                    val session = sessionResult.getOrNull()
+                    if (session != null) {
+                        com.abrah.nightmare.ui.RinChatScreen(
+                            session,
+                            modifier = Modifier.padding(com.abrah.nightmare.ui.PANEL_PAD),
+                            runLog = vm.runLog,
+                            runAspect = com.abrah.nightmare.canvas.runAspect(vm.canvas.workflow.graph, vm.nodeTypes),
+                        )
+                    } else {
+                        com.abrah.nightmare.ui.ErrorNotice(
+                            text = sessionResult.exceptionOrNull()?.message ?: "Could not initialize RinChat session",
+                            modifier = Modifier.padding(com.abrah.nightmare.ui.PANEL_PAD),
+                        )
+                    }
                 }
             },
             imageFor = vm::imageFor,

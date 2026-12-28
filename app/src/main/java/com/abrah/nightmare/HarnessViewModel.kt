@@ -12212,7 +12212,7 @@ class HarnessViewModel(app: Application) : AndroidViewModel(app) {
      */
     override fun onCleared() {
         flushAutosave()
-        rinChat.onCleared()
+        runCatching { rinChat.onCleared() }
         super.onCleared()
     }
 

@@ -50,11 +50,18 @@ object RinModelStore {
     private const val KEY_FILES = "saf_files"
     private val EXTENSIONS = setOf("litertlm", "task")
 
-    fun stagedDir(context: Context): File =
-        File(ModelStorage.root(context), "litertlm").apply { mkdirs() }
+    fun stagedDir(context: Context): File = runCatching {
+        val root = runCatching { ModelStorage.root(context) }.getOrNull()
+        if (root != null && (root.canWrite() || root.mkdirs())) {
+            File(root, "litertlm").apply { mkdirs() }
+        } else {
+            fallbackStagedDir(context)
+        }
+    }.getOrElse { fallbackStagedDir(context) }
 
-    fun fallbackStagedDir(context: Context): File =
+    fun fallbackStagedDir(context: Context): File = runCatching {
         File(context.filesDir, "rinchat/models").apply { mkdirs() }
+    }.getOrElse { File(context.cacheDir, "rinchat_models").apply { mkdirs() } }
 
     fun isModelFileName(name: String): Boolean {
         val ext = name.substringAfterLast('.', "").lowercase()
@@ -110,25 +117,34 @@ object RinModelStore {
         )
     }
 
-    fun discoverModels(context: Context): List<RinModelEntry> {
+    fun discoverModels(context: Context): List<RinModelEntry> = runCatching {
         val out = linkedMapOf<String, RinModelEntry>()
 
         // 1. Models already inside app storage & fallback internal storage
-        val dirs = linkedSetOf(
-            stagedDir(context),
-            fallbackStagedDir(context),
-            File(ModelStorage.root(context), "models"),
-        )
-        if (ModelStorage.hasAccess()) {
-            dirs += File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), ModelStorage.FOLDER)
-            dirs += Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+        val dirs = linkedSetOf<File>()
+        runCatching { dirs += stagedDir(context) }
+        runCatching { dirs += fallbackStagedDir(context) }
+        runCatching {
+            val root = ModelStorage.root(context)
+            dirs += File(root, "models")
+        }
+        if (runCatching { ModelStorage.hasAccess() }.getOrDefault(false)) {
+            runCatching {
+                val dl = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                if (dl != null) {
+                    dirs += File(dl, ModelStorage.FOLDER)
+                    dirs += dl
+                }
+            }
         }
 
         for (dir in dirs) {
-            if (!dir.isDirectory) continue
+            if (!runCatching { dir.isDirectory }.getOrDefault(false)) continue
             scanLocalDir(dir, maxDepth = 2).forEach { file ->
-                val isApp = file.absolutePath.startsWith(stagedDir(context).absolutePath) ||
-                    file.absolutePath.startsWith(fallbackStagedDir(context).absolutePath)
+                val appStaged = runCatching { stagedDir(context).absolutePath }.getOrNull()
+                val appFallback = runCatching { fallbackStagedDir(context).absolutePath }.getOrNull()
+                val isApp = (appStaged != null && file.absolutePath.startsWith(appStaged)) ||
+                    (appFallback != null && file.absolutePath.startsWith(appFallback))
                 out.putIfAbsent(
                     file.name.lowercase(),
                     RinModelEntry(
@@ -136,7 +152,7 @@ object RinModelStore {
                         name = file.name,
                         localPath = file.absolutePath,
                         safUri = null,
-                        sizeBytes = file.length(),
+                        sizeBytes = runCatching { file.length() }.getOrDefault(0L),
                         source = if (isApp) RinModelSource.APP_STORAGE else RinModelSource.LOCAL_FILE,
                         stagedPath = if (isApp) file.absolutePath else null,
                     ),
@@ -145,48 +161,57 @@ object RinModelStore {
         }
 
         // 2. Persisted individually picked files (storage or USB)
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val fileRecords = prefs.getStringSet(KEY_FILES, emptySet()).orEmpty()
-        for (rec in fileRecords) {
-            val parts = rec.split('|', limit = 3)
-            if (parts.size < 2) continue
-            val uriStr = parts[0]
-            val name = parts[1]
-            val recordedSize = parts.getOrNull(2)?.toLongOrNull() ?: 0L
-            val uri = Uri.parse(uriStr)
-            val direct = resolveDirectFilePath(uri)?.takeIf { File(it).isFile && File(it).canRead() }
-            val staged = existingStagedFile(context, name)
-            val liveSize = direct?.let { File(it).length() } ?: staged?.length() ?: recordedSize
-            val key = name.lowercase()
-            if (!out.containsKey(key)) {
-                out[key] = RinModelEntry(
-                    id = "saf:$name:$uriStr",
-                    name = name,
-                    localPath = direct,
-                    safUri = uriStr,
-                    sizeBytes = liveSize,
-                    source = if (direct != null) RinModelSource.LOCAL_FILE else RinModelSource.USB_OR_SAF,
-                    stagedPath = staged?.absolutePath,
-                )
+        runCatching {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val fileRecords = prefs.getStringSet(KEY_FILES, emptySet()).orEmpty()
+            for (rec in fileRecords) {
+                val parts = rec.split('|', limit = 3)
+                if (parts.size < 2) continue
+                val uriStr = parts[0]
+                val name = parts[1]
+                val recordedSize = parts.getOrNull(2)?.toLongOrNull() ?: 0L
+                val uri = Uri.parse(uriStr)
+                val direct = resolveDirectFilePath(uri)?.takeIf {
+                    runCatching { File(it).isFile && File(it).canRead() }.getOrDefault(false)
+                }
+                val staged = existingStagedFile(context, name)
+                val liveSize = direct?.let { runCatching { File(it).length() }.getOrNull() } ?: staged?.length() ?: recordedSize
+                val key = name.lowercase()
+                if (!out.containsKey(key)) {
+                    out[key] = RinModelEntry(
+                        id = "saf:$name:$uriStr",
+                        name = name,
+                        localPath = direct,
+                        safUri = uriStr,
+                        sizeBytes = liveSize,
+                        source = if (direct != null) RinModelSource.LOCAL_FILE else RinModelSource.USB_OR_SAF,
+                        stagedPath = staged?.absolutePath,
+                    )
+                }
             }
         }
 
         // 3. Persisted SAF / USB OTG folder trees
-        val folderUris = prefs.getStringSet(KEY_FOLDERS, emptySet()).orEmpty()
-        for (treeStr in folderUris) {
-            val treeUri = Uri.parse(treeStr)
-            scanSafTree(context, treeUri, maxDepth = 2).forEach { entry ->
-                val staged = existingStagedFile(context, entry.name)
-                val merged = entry.copy(stagedPath = staged?.absolutePath ?: entry.stagedPath)
-                out.putIfAbsent(entry.name.lowercase(), merged)
+        runCatching {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val folderUris = prefs.getStringSet(KEY_FOLDERS, emptySet()).orEmpty()
+            for (treeStr in folderUris) {
+                val treeUri = Uri.parse(treeStr)
+                runCatching {
+                    scanSafTree(context, treeUri, maxDepth = 2).forEach { entry ->
+                        val staged = existingStagedFile(context, entry.name)
+                        val merged = entry.copy(stagedPath = staged?.absolutePath ?: entry.stagedPath)
+                        out.putIfAbsent(entry.name.lowercase(), merged)
+                    }
+                }
             }
         }
 
-        return out.values.sortedWith(
+        out.values.sortedWith(
             compareByDescending<RinModelEntry> { it.playablePath != null }
                 .thenBy { it.name.lowercase() },
         )
-    }
+    }.getOrDefault(emptyList())
 
     fun stageSafModel(
         context: Context,
@@ -270,13 +295,16 @@ object RinModelStore {
     }
 
     private fun scanLocalDir(dir: File, maxDepth: Int): List<File> {
-        if (maxDepth < 0 || !dir.isDirectory) return emptyList()
+        if (maxDepth < 0 || !runCatching { dir.isDirectory }.getOrDefault(false)) return emptyList()
         val files = mutableListOf<File>()
-        for (child in dir.listFiles().orEmpty()) {
-            if (child.isFile && isModelFileName(child.name)) {
+        val children = runCatching { dir.listFiles() }.getOrNull().orEmpty()
+        for (child in children) {
+            val isFile = runCatching { child.isFile }.getOrDefault(false)
+            if (isFile && isModelFileName(child.name)) {
                 files += child
-            } else if (child.isDirectory && maxDepth > 0 && !child.name.startsWith(".")) {
-                files += scanLocalDir(child, maxDepth - 1)
+            } else if (!isFile && maxDepth > 0 && !child.name.startsWith(".")) {
+                val isDir = runCatching { child.isDirectory }.getOrDefault(false)
+                if (isDir) files += scanLocalDir(child, maxDepth - 1)
             }
         }
         return files
@@ -308,13 +336,15 @@ object RinModelStore {
                             if (depth > 0) walk(childId, depth - 1)
                         } else if (isModelFileName(name)) {
                             val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId)
-                            val direct = resolveDirectFilePath(docUri)?.takeIf { File(it).isFile && File(it).canRead() }
+                            val direct = resolveDirectFilePath(docUri)?.takeIf {
+                                runCatching { File(it).isFile && File(it).canRead() }.getOrDefault(false)
+                            }
                             out += RinModelEntry(
                                 id = "saf:$name:$docUri",
                                 name = name,
                                 localPath = direct,
                                 safUri = docUri.toString(),
-                                sizeBytes = direct?.let { File(it).length() } ?: size,
+                                sizeBytes = direct?.let { runCatching { File(it).length() }.getOrNull() } ?: size,
                                 source = if (direct != null) RinModelSource.LOCAL_FILE else RinModelSource.USB_OR_SAF,
                             )
                         }
@@ -322,7 +352,7 @@ object RinModelStore {
                 }
             }
         }
-        walk(rootDocId, maxDepth)
+        runCatching { walk(rootDocId, maxDepth) }
         return out
     }
 

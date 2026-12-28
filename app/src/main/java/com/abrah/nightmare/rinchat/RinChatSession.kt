@@ -25,9 +25,12 @@ import com.google.ai.edge.litertlm.LogSeverity
 import com.google.ai.edge.litertlm.Message
 import com.google.ai.edge.litertlm.SamplerConfig
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -55,14 +58,26 @@ class RinChatSession(
     private val scope: CoroutineScope,
     private val canvasHost: CanvasHost? = null,
 ) {
+    private val exceptionHandler = CoroutineExceptionHandler { _, throwable ->
+        android.util.Log.e("RinChatSession", "RinChat unhandled coroutine error", throwable)
+        error = throwable.message ?: throwable.javaClass.simpleName
+    }
+    private val sessionScope = CoroutineScope(
+        scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]) + exceptionHandler,
+    )
+
     private val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val msgIds = AtomicLong(1L)
 
-    var characters by mutableStateOf(RinCharacterStore.loadAll(ctx))
+    var characters by mutableStateOf(
+        runCatching { RinCharacterStore.loadAll(ctx) }.getOrDefault(RinCharacterStore.builtIns).ifEmpty { RinCharacterStore.builtIns },
+    )
         private set
 
     var activeCharacter by mutableStateOf(
-        characters.firstOrNull { it.id == prefs.getString(KEY_CHAR_ID, null) } ?: characters.first(),
+        characters.firstOrNull { it.id == prefs.getString(KEY_CHAR_ID, null) }
+            ?: characters.firstOrNull()
+            ?: RinCharacterStore.builtIns.first(),
     )
         private set
 
@@ -130,7 +145,7 @@ class RinChatSession(
     @Volatile private var cancelRequested = false
 
     init {
-        resetMessagesForCharacter(activeCharacter)
+        runCatching { resetMessagesForCharacter(activeCharacter) }
         refreshModels(autoRestoreLast = true)
     }
 
@@ -139,45 +154,59 @@ class RinChatSession(
     }
 
     fun refreshModels(autoRestoreLast: Boolean = false) {
-        scope.launch {
-            val found = withContext(Dispatchers.IO) { RinModelStore.discoverModels(ctx) }
-            models = found
-            if (autoRestoreLast && loadedModelPath == null && !loadingModel) {
-                val savedPath = prefs.getString(KEY_LAST_MODEL_PATH, null)
-                if (!savedPath.isNullOrBlank()) {
-                    val match = found.firstOrNull { it.playablePath == savedPath }
-                    if (match != null) {
-                        loadModel(match)
+        sessionScope.launch {
+            try {
+                val found = withContext(Dispatchers.IO) {
+                    runCatching { RinModelStore.discoverModels(ctx) }.getOrDefault(emptyList())
+                }
+                models = found
+                if (autoRestoreLast && loadedModelPath == null && !loadingModel) {
+                    val savedPath = runCatching { prefs.getString(KEY_LAST_MODEL_PATH, null) }.getOrNull()
+                    if (!savedPath.isNullOrBlank()) {
+                        val match = found.firstOrNull { it.playablePath == savedPath }
+                        if (match != null) {
+                            loadModel(match)
+                        }
                     }
                 }
+            } catch (e: Throwable) {
+                android.util.Log.e("RinChatSession", "Failed to refresh models", e)
             }
         }
     }
 
     fun importModelFile(uri: Uri) {
         error = null
-        scope.launch {
-            val entry = withContext(Dispatchers.IO) { RinModelStore.registerSingleFile(ctx, uri) }
-            val updated = withContext(Dispatchers.IO) { RinModelStore.discoverModels(ctx) }
-            models = updated
-            if (entry == null) {
-                error = "Could not inspect the selected model file"
-                return@launch
+        sessionScope.launch {
+            try {
+                val entry = withContext(Dispatchers.IO) { runCatching { RinModelStore.registerSingleFile(ctx, uri) }.getOrNull() }
+                val updated = withContext(Dispatchers.IO) { runCatching { RinModelStore.discoverModels(ctx) }.getOrDefault(emptyList()) }
+                models = updated
+                if (entry == null) {
+                    error = "Could not inspect the selected model file"
+                    return@launch
+                }
+                val matched = updated.firstOrNull { it.id == entry.id || it.name == entry.name } ?: entry
+                loadModel(matched)
+            } catch (e: Throwable) {
+                error = e.message ?: "Could not import model file"
             }
-            val matched = updated.firstOrNull { it.id == entry.id || it.name == entry.name } ?: entry
-            loadModel(matched)
         }
     }
 
     fun scanFolder(treeUri: Uri) {
         error = null
-        scope.launch {
-            withContext(Dispatchers.IO) { RinModelStore.registerFolderTree(ctx, treeUri) }
-            val updated = withContext(Dispatchers.IO) { RinModelStore.discoverModels(ctx) }
-            models = updated
-            val modelCount = updated.size
-            if (modelCount == 0) {
-                error = "No .litertlm or .task model files found in that folder"
+        sessionScope.launch {
+            try {
+                withContext(Dispatchers.IO) { runCatching { RinModelStore.registerFolderTree(ctx, treeUri) } }
+                val updated = withContext(Dispatchers.IO) { runCatching { RinModelStore.discoverModels(ctx) }.getOrDefault(emptyList()) }
+                models = updated
+                val modelCount = updated.size
+                if (modelCount == 0) {
+                    error = "No .litertlm or .task model files found in that folder"
+                }
+            } catch (e: Throwable) {
+                error = e.message ?: "Could not scan folder"
             }
         }
     }
@@ -188,14 +217,14 @@ class RinChatSession(
         cancelRequested = false
         loadingModel = true
         stageProgress = null
-        activeJob = scope.launch {
+        activeJob = sessionScope.launch {
             try {
                 val localFile = withContext(Dispatchers.IO) {
                     if (entry.needsStaging) {
                         RinModelStore.stageSafModel(
                             ctx,
                             entry,
-                            onProgress = { p -> scope.launch(Dispatchers.Main) { stageProgress = p } },
+                            onProgress = { p -> sessionScope.launch(Dispatchers.Main) { stageProgress = p } },
                             isCancelled = { cancelRequested },
                         )
                     } else {
@@ -206,6 +235,7 @@ class RinChatSession(
                     error("Model file cannot be read: ${localFile.name}")
                     return@launch
                 }
+                prefs.edit().remove(KEY_LAST_MODEL_PATH).commit()
                 val newEngine = withContext(Dispatchers.IO) {
                     closeEngineSync()
                     runCatching { Engine.setNativeMinLogSeverity(LogSeverity.ERROR) }
@@ -247,15 +277,19 @@ class RinChatSession(
     fun deleteModel(entry: RinModelEntry) {
         if (loadingModel || generating) return
         val wasLoaded = entry.playablePath != null && entry.playablePath == loadedModelPath
-        scope.launch {
-            if (wasLoaded) {
-                withContext(Dispatchers.IO) { closeEngineSync() }
-                loadedModelPath = null
-                loadedModelName = null
-                prefs.edit().remove(KEY_LAST_MODEL_PATH).apply()
+        sessionScope.launch {
+            try {
+                if (wasLoaded) {
+                    withContext(Dispatchers.IO) { closeEngineSync() }
+                    loadedModelPath = null
+                    loadedModelName = null
+                    prefs.edit().remove(KEY_LAST_MODEL_PATH).apply()
+                }
+                withContext(Dispatchers.IO) { RinModelStore.deleteModel(ctx, entry) }
+                models = withContext(Dispatchers.IO) { RinModelStore.discoverModels(ctx) }
+            } catch (e: Throwable) {
+                error = e.message ?: "Could not delete model"
             }
-            withContext(Dispatchers.IO) { RinModelStore.deleteModel(ctx, entry) }
-            models = withContext(Dispatchers.IO) { RinModelStore.discoverModels(ctx) }
         }
     }
 
@@ -268,53 +302,65 @@ class RinChatSession(
     }
 
     fun saveCharacter(character: RinCharacter) {
-        scope.launch {
-            val updated = withContext(Dispatchers.IO) {
-                RinCharacterStore.saveCustomCharacter(ctx, character)
-            }
-            characters = updated
-            val saved = updated.firstOrNull { it.name == character.name && !it.builtIn }
-                ?: updated.firstOrNull { it.id == character.id }
-            if (saved != null) {
-                activeCharacter = saved
-                prefs.edit().putString(KEY_CHAR_ID, saved.id).apply()
-                resetMessagesForCharacter(saved)
-                conversationDirty = true
+        sessionScope.launch {
+            try {
+                val updated = withContext(Dispatchers.IO) {
+                    RinCharacterStore.saveCustomCharacter(ctx, character)
+                }
+                characters = updated
+                val saved = updated.firstOrNull { it.name == character.name && !it.builtIn }
+                    ?: updated.firstOrNull { it.id == character.id }
+                if (saved != null) {
+                    activeCharacter = saved
+                    prefs.edit().putString(KEY_CHAR_ID, saved.id).apply()
+                    resetMessagesForCharacter(saved)
+                    conversationDirty = true
+                }
+            } catch (e: Throwable) {
+                error = e.message ?: "Could not save character"
             }
         }
     }
 
     fun deleteCharacter(id: String) {
         if (generating) return
-        scope.launch {
-            val updated = withContext(Dispatchers.IO) {
-                RinCharacterStore.deleteCustomCharacter(ctx, id)
-            }
-            characters = updated
-            if (activeCharacter.id == id) {
-                activeCharacter = updated.first()
-                prefs.edit().putString(KEY_CHAR_ID, activeCharacter.id).apply()
-                resetMessagesForCharacter(activeCharacter)
-                conversationDirty = true
+        sessionScope.launch {
+            try {
+                val updated = withContext(Dispatchers.IO) {
+                    RinCharacterStore.deleteCustomCharacter(ctx, id)
+                }
+                characters = updated
+                if (activeCharacter.id == id) {
+                    activeCharacter = updated.firstOrNull() ?: RinCharacterStore.builtIns.first()
+                    prefs.edit().putString(KEY_CHAR_ID, activeCharacter.id).apply()
+                    resetMessagesForCharacter(activeCharacter)
+                    conversationDirty = true
+                }
+            } catch (e: Throwable) {
+                error = e.message ?: "Could not delete character"
             }
         }
     }
 
     fun importCharacterCard(uri: Uri) {
-        scope.launch {
-            val res = withContext(Dispatchers.IO) { RinCharacterStore.importFromUri(ctx, uri) }
-            res.onSuccess { card ->
-                val updated = withContext(Dispatchers.IO) {
-                    RinCharacterStore.saveCustomCharacter(ctx, card)
+        sessionScope.launch {
+            try {
+                val res = withContext(Dispatchers.IO) { RinCharacterStore.importFromUri(ctx, uri) }
+                res.onSuccess { card ->
+                    val updated = withContext(Dispatchers.IO) {
+                        RinCharacterStore.saveCustomCharacter(ctx, card)
+                    }
+                    characters = updated
+                    val added = updated.firstOrNull { it.id == card.id } ?: card
+                    activeCharacter = added
+                    prefs.edit().putString(KEY_CHAR_ID, added.id).apply()
+                    resetMessagesForCharacter(added)
+                    conversationDirty = true
+                }.onFailure { err ->
+                    error = err.message ?: "Could not import character card"
                 }
-                characters = updated
-                val added = updated.firstOrNull { it.id == card.id } ?: card
-                activeCharacter = added
-                prefs.edit().putString(KEY_CHAR_ID, added.id).apply()
-                resetMessagesForCharacter(added)
-                conversationDirty = true
-            }.onFailure { err ->
-                error = err.message ?: "Could not import character card"
+            } catch (e: Throwable) {
+                error = e.message ?: "Could not import character card"
             }
         }
     }
@@ -360,21 +406,25 @@ class RinChatSession(
     }
 
     fun attachImage(uri: String) {
-        scope.launch {
-            val path = withContext(Dispatchers.IO) {
-                runCatching {
-                    val bytes = if (uri.startsWith("content://")) {
-                        ctx.contentResolver.openInputStream(Uri.parse(uri))?.use { it.readBytes() }
-                    } else {
-                        File(uri).readBytes()
-                    }
-                    bytes?.let { data ->
-                        val dir = File(ctx.filesDir, "rinchat/attachments").apply { mkdirs() }
-                        File(dir, "img_${System.currentTimeMillis()}.jpg").apply { writeBytes(data) }.absolutePath
-                    }
-                }.getOrNull()
+        sessionScope.launch {
+            try {
+                val path = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val bytes = if (uri.startsWith("content://")) {
+                            ctx.contentResolver.openInputStream(Uri.parse(uri))?.use { it.readBytes() }
+                        } else {
+                            File(uri).readBytes()
+                        }
+                        bytes?.let { data ->
+                            val dir = File(ctx.filesDir, "rinchat/attachments").apply { mkdirs() }
+                            File(dir, "img_${System.currentTimeMillis()}.jpg").apply { writeBytes(data) }.absolutePath
+                        }
+                    }.getOrNull()
+                }
+                if (path != null) attachedImage = path else error = "Could not read selected image"
+            } catch (e: Throwable) {
+                error = e.message ?: "Could not read selected image"
             }
-            if (path != null) attachedImage = path else error = "Could not read selected image"
         }
     }
 
@@ -418,7 +468,7 @@ class RinChatSession(
         if (cleanPrompt.isEmpty() || generatingImage) return
         error = null
         generatingImage = true
-        imageJob = scope.launch {
+        imageJob = sessionScope.launch {
             try {
                 val (paths, errMsg) = withContext(Dispatchers.IO) {
                     if (host.rendering()) {
@@ -497,15 +547,19 @@ class RinChatSession(
 
     fun showPictures(bitmaps: List<Bitmap>) {
         if (bitmaps.isEmpty()) return
-        scope.launch {
-            val paths = withContext(Dispatchers.IO) { saveGeneratedBitmaps(bitmaps) }
-            if (paths.isNotEmpty()) {
-                messages += RinMessage(
-                    id = msgIds.getAndIncrement(),
-                    role = RinRole.CHARACTER,
-                    text = "",
-                    generatedImages = paths,
-                )
+        sessionScope.launch {
+            try {
+                val paths = withContext(Dispatchers.IO) { saveGeneratedBitmaps(bitmaps) }
+                if (paths.isNotEmpty()) {
+                    messages += RinMessage(
+                        id = msgIds.getAndIncrement(),
+                        role = RinRole.CHARACTER,
+                        text = "",
+                        generatedImages = paths,
+                    )
+                }
+            } catch (e: Throwable) {
+                android.util.Log.e("RinChatSession", "Failed to show pictures", e)
             }
         }
     }
@@ -540,11 +594,11 @@ class RinChatSession(
         activeJob?.cancel()
         imageJob?.cancel()
         if (generatingImage) {
-            canvasHost?.cancelRun()
+            runCatching { canvasHost?.cancelRun() }
         }
         val conv = conversation
         if (conv != null) {
-            scope.launch(Dispatchers.IO) { runCatching { conv.cancelProcess() } }
+            sessionScope.launch(Dispatchers.IO) { runCatching { conv.cancelProcess() } }
         }
         generating = false
         generatingImage = false
@@ -554,6 +608,7 @@ class RinChatSession(
     fun onCleared() {
         stop()
         closeEngineAsync()
+        runCatching { sessionScope.coroutineContext[Job]?.cancelChildren() }
     }
 
     private fun streamReply(promptText: String, imagePath: String?) {
@@ -564,7 +619,7 @@ class RinChatSession(
         messages += RinMessage(replyId, RinRole.CHARACTER, "")
         val replyIndex = messages.lastIndex
 
-        activeJob = scope.launch {
+        activeJob = sessionScope.launch {
             val acc = StringBuilder()
             val startedMs = System.currentTimeMillis()
             try {
@@ -614,7 +669,7 @@ class RinChatSession(
                             if (delta.isNotEmpty()) {
                                 acc.append(delta)
                                 val displaySnapshot = stripPartialImageTag(acc.toString())
-                                scope.launch(Dispatchers.Main) {
+                                sessionScope.launch(Dispatchers.Main) {
                                     if (replyIndex < messages.size && messages[replyIndex].id == replyId) {
                                         messages[replyIndex] = messages[replyIndex].copy(text = displaySnapshot)
                                     }
@@ -734,7 +789,7 @@ class RinChatSession(
         conversation = null
         engine = null
         if (c != null || e != null) {
-            scope.launch(Dispatchers.IO) {
+            sessionScope.launch(Dispatchers.IO) {
                 runCatching { c?.close() }
                 runCatching { e?.close() }
             }
@@ -742,7 +797,7 @@ class RinChatSession(
     }
 
     companion object {
-        private val IMAGE_TAG_RE = Regex("""\[\s*(?:image|draw|img)\s*:\s*([^\]]+)]""", RegexOption.IGNORE_CASE)
+        private val IMAGE_TAG_RE = Regex("""\[\s*(?:image|draw|img)\s*:\s*([^\]]+)\]""", RegexOption.IGNORE_CASE)
         private const val PREFS = "rinchat_prefs"
         private const val KEY_CHAR_ID = "char_id"
         private const val KEY_USER_NAME = "user_name"

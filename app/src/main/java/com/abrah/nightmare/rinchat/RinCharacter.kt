@@ -45,11 +45,14 @@ data class RinCharacter(
         renderTemplate(greeting, name, userName)
 
     companion object {
+        private val CHAR_TEMPLATE_RE = Regex("""\{\{\s*char\s*\}\}""", RegexOption.IGNORE_CASE)
+        private val USER_TEMPLATE_RE = Regex("""\{\{\s*user\s*\}\}""", RegexOption.IGNORE_CASE)
+
         fun renderTemplate(text: String, charName: String, userName: String): String {
             val u = userName.ifBlank { "User" }
             return text
-                .replace(Regex("""\{\{\s*char\s*}}""", RegexOption.IGNORE_CASE), charName)
-                .replace(Regex("""\{\{\s*user\s*}}""", RegexOption.IGNORE_CASE), u)
+                .replace(CHAR_TEMPLATE_RE) { charName }
+                .replace(USER_TEMPLATE_RE) { u }
         }
     }
 }
@@ -104,8 +107,9 @@ object RinCharacterStore {
     )
 
     fun loadAll(context: Context): List<RinCharacter> {
-        val custom = loadCustom(context)
-        return builtIns + custom
+        val custom = runCatching { loadCustom(context) }.getOrDefault(emptyList())
+        val all = builtIns + custom
+        return if (all.isNotEmpty()) all else builtIns
     }
 
     fun saveCustomCharacter(context: Context, character: RinCharacter): List<RinCharacter> {
@@ -213,11 +217,12 @@ object RinCharacterStore {
         return null
     }
 
-    private fun storeFile(context: Context): File =
+    private fun storeFile(context: Context): File? = runCatching {
         File(File(context.filesDir, "rinchat").apply { mkdirs() }, FILE_NAME)
+    }.getOrNull()
 
     private fun loadCustom(context: Context): List<RinCharacter> {
-        val f = storeFile(context)
+        val f = storeFile(context) ?: return emptyList()
         if (!f.isFile) return emptyList()
         return runCatching {
             val arr = JSONArray(f.readText())
@@ -255,6 +260,9 @@ object RinCharacterStore {
                     .put("systemOverride", c.systemOverride),
             )
         }
-        storeFile(context).writeText(arr.toString())
+        runCatching {
+            val f = storeFile(context) ?: return
+            f.writeText(arr.toString())
+        }
     }
 }
